@@ -22,16 +22,19 @@ import { app } from 'electron';
 interface ControllerOptions {
   getUserActive: () => boolean;
   onRuntimeState: (runtime: RuntimeState) => void;
+  now?: () => number;
 }
 
 export class ProtectionController {
   private readonly store: AppStore;
   private readonly engine: ProtectionEngine;
   private readonly options: ControllerOptions;
+  private readonly now: () => number;
   private timer: NodeJS.Timeout | null = null;
 
   constructor(store: AppStore, settings: StoredSettings, options: ControllerOptions) {
-    const nowMs = Date.now();
+    this.now = options.now ?? Date.now;
+    const nowMs = this.now();
     this.store = store;
     this.options = options;
     this.engine = new ProtectionEngine(settings, store.loadState(settings, nowMs), nowMs);
@@ -54,7 +57,7 @@ export class ProtectionController {
   }
 
   getRuntimeSnapshot(): RuntimeState {
-    return this.engine.getSnapshot(Date.now());
+    return this.engine.getSnapshot(this.now());
   }
 
   getCapabilities(): SystemCapabilities {
@@ -68,7 +71,7 @@ export class ProtectionController {
   }
 
   getHistoryToday(): HistoryEvent[] {
-    return this.store.getEventsForDay(getLocalDayKey(Date.now()));
+    return this.store.getEventsForDay(getLocalDayKey(this.now()));
   }
 
   verifyPin(pin: string): boolean {
@@ -77,7 +80,7 @@ export class ProtectionController {
     const event: HistoryEvent = {
       id: `${Date.now()}-pin`,
       type: valid ? 'pin-verified' : 'pin-rejected',
-      atIso: new Date().toISOString(),
+      atIso: new Date(this.now()).toISOString(),
       summary: valid ? 'PIN verified' : 'PIN rejected',
     };
     this.store.appendEvents([event]);
@@ -99,14 +102,14 @@ export class ProtectionController {
       return { ok: false, error: autostartError };
     }
 
-    const result = this.engine.replaceSettings(nextSettings, Date.now());
+    const result = this.engine.replaceSettings(nextSettings, this.now());
     this.store.saveSettings(nextSettings);
     this.commit(result.events);
     this.store.appendEvents([
       {
-        id: `${Date.now()}-onboarding`,
+        id: `${this.now()}-onboarding`,
         type: 'onboarding-completed',
-        atIso: new Date().toISOString(),
+        atIso: new Date(this.now()).toISOString(),
         summary: 'Initial setup completed',
       },
     ]);
@@ -122,28 +125,28 @@ export class ProtectionController {
       return { ok: false, error: autostartError };
     }
 
-    const result = this.engine.replaceSettings(nextSettings, Date.now());
+    const result = this.engine.replaceSettings(nextSettings, this.now());
     this.store.saveSettings(nextSettings);
     this.commit(result.events);
     return { ok: true, value: toAppSettings(nextSettings) };
   }
 
   pauseProtection(minutes: number): ActionResult<RuntimeState> {
-    const nowMs = Date.now();
+    const nowMs = this.now();
     const result = this.engine.pause(nowMs, minutes);
     this.commit(result.events);
     return { ok: true, value: this.engine.getSnapshot(nowMs) };
   }
 
   resumeProtection(): ActionResult<RuntimeState> {
-    const nowMs = Date.now();
+    const nowMs = this.now();
     const result = this.engine.resume(nowMs);
     this.commit(result.events);
     return { ok: true, value: this.engine.getSnapshot(nowMs) };
   }
 
   postponeBreak(): ActionResult<RuntimeState> {
-    const nowMs = Date.now();
+    const nowMs = this.now();
     const result = this.engine.postponeBreak(nowMs);
     if (!result.changed) {
       return { ok: false, error: 'No postpone is available right now.' };
@@ -162,14 +165,14 @@ export class ProtectionController {
       return { ok: false, error: 'Add a short reason before unlocking.' };
     }
 
-    const nowMs = Date.now();
+    const nowMs = this.now();
     const result = this.engine.emergencyUnlock(nowMs, reason.trim());
     this.commit(result.events);
     return { ok: true, value: this.engine.getSnapshot(nowMs) };
   }
 
   requestQuit(pin?: string): ActionResult<boolean> {
-    const nowMs = Date.now();
+    const nowMs = this.now();
     const settings = this.engine.getSettings();
     const runtime = this.engine.getSnapshot(nowMs);
 
@@ -183,7 +186,7 @@ export class ProtectionController {
   }
 
   private tick(): void {
-    const nowMs = Date.now();
+    const nowMs = this.now();
     const result = this.engine.tick(nowMs, this.options.getUserActive());
     if (!result.changed && result.events.length === 0) {
       return;
@@ -193,13 +196,25 @@ export class ProtectionController {
   }
 
   private commit(events: HistoryEvent[]): void {
-    const nowMs = Date.now();
+    const nowMs = this.now();
     this.store.saveState(this.engine.getSettings(), this.engine.getState(), nowMs);
     this.store.appendEvents(events);
     this.emitRuntime();
   }
 
   private emitRuntime(): void {
-    this.options.onRuntimeState(this.engine.getSnapshot(Date.now()));
+    this.options.onRuntimeState(this.engine.getSnapshot(this.now()));
+  }
+
+  syncPresence(active: boolean): RuntimeState {
+    const nowMs = this.now();
+    const result = this.engine.tick(nowMs, active);
+    if (result.changed || result.events.length > 0) {
+      this.commit(result.events);
+    } else {
+      this.emitRuntime();
+    }
+
+    return this.engine.getSnapshot(nowMs);
   }
 }

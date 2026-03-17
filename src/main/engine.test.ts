@@ -83,4 +83,38 @@ describe('ProtectionEngine', () => {
 
     expect(engine.getSnapshot(now).currentBreakKind).toBe('long');
   });
+
+  it('resets the postpone budget after the local day changes', () => {
+    const start = Date.parse('2026-03-17T17:55:00');
+    const engine = new ProtectionEngine(
+      DEFAULT_STORED_SETTINGS,
+      {
+        ...createDefaultPersistedState(start, DEFAULT_STORED_SETTINGS),
+        remainingPostponesToday: 0,
+      },
+      start,
+    );
+
+    const nextMorning = Date.parse('2026-03-18T09:00:00');
+    engine.tick(nextMorning, false);
+
+    expect(engine.getSnapshot(nextMorning).remainingPostponesToday).toBe(
+      DEFAULT_STORED_SETTINGS.dailyPostponeBudget,
+    );
+  });
+
+  it('returns to working mode after a manual pause expires', () => {
+    const start = Date.parse('2026-03-17T09:00:00');
+    const engine = new ProtectionEngine(
+      DEFAULT_STORED_SETTINGS,
+      createDefaultPersistedState(start, DEFAULT_STORED_SETTINGS),
+      start,
+    );
+
+    engine.pause(start, 1);
+    const resumedAt = start + (61 * 1000);
+    engine.tick(resumedAt, false);
+
+    expect(engine.getSnapshot(resumedAt).mode).toBe('working');
+  });
 });

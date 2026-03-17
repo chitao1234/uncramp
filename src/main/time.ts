@@ -9,6 +9,11 @@ export const getLocalDayKey = (nowMs: number): string => {
   )}`;
 };
 
+export const getLocalDayKeyFromIso = (isoTimestamp: string): string => {
+  const parsed = Date.parse(isoTimestamp);
+  return getLocalDayKey(Number.isNaN(parsed) ? Date.now() : parsed);
+};
+
 export const getWeekday = (nowMs: number): DayKey => {
   const day = new Date(nowMs).getDay();
   const mapped = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;

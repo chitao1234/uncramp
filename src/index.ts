@@ -38,6 +38,7 @@ const trayIcon = nativeImage.createFromDataURL(
 
 let tray: Tray | null = null;
 let dashboardWindow: BrowserWindow | null = null;
+let quitPromptWindow: BrowserWindow | null = null;
 let blockerWindows = new Map<number, BrowserWindow>();
 let controller: ProtectionController | null = null;
 let latestRuntime: RuntimeState | null = null;
@@ -77,6 +78,7 @@ const buildMenu = (): Menu => {
     { type: 'separator' },
     {
       label: 'Quit',
+      enabled: !runtime?.blockerVisible,
       click: async () => {
         const result = controller?.requestQuit();
         if (result?.ok) {
@@ -85,13 +87,16 @@ const buildMenu = (): Menu => {
           return;
         }
 
-        await dialog.showMessageBox({
-          type: 'warning',
-          title: 'PIN required',
-          message: result?.error ?? 'Unable to quit right now.',
-          detail: 'Open the dashboard and enter your override PIN to quit during protected hours.',
-        });
-        showDashboard();
+        if (runtime?.blockerVisible) {
+          await dialog.showMessageBox({
+            type: 'warning',
+            title: 'Quit unavailable during a break',
+            message: 'Use the break blocker to unlock early before quitting.',
+          });
+          return;
+        }
+
+        openQuitPrompt();
       },
     },
   ]);
@@ -142,6 +147,69 @@ const showDashboard = (): void => {
   window.focus();
 };
 
+const createQuitPromptWindow = (): BrowserWindow => {
+  if (quitPromptWindow) {
+    return quitPromptWindow;
+  }
+
+  quitPromptWindow = new BrowserWindow({
+    width: 420,
+    height: 360,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    show: false,
+    autoHideMenuBar: true,
+    title: 'Quit uncramp',
+    parent: dashboardWindow ?? undefined,
+    modal: Boolean(dashboardWindow),
+    backgroundColor: '#0d1726',
+    webPreferences: {
+      preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  });
+
+  quitPromptWindow.setMenuBarVisibility(false);
+  void quitPromptWindow.loadURL(makeAppUrl('#quit'));
+
+  quitPromptWindow.on('closed', () => {
+    quitPromptWindow = null;
+  });
+
+  return quitPromptWindow;
+};
+
+const openQuitPrompt = (): void => {
+  const window = createQuitPromptWindow();
+  window.show();
+  window.focus();
+};
+
+const closeQuitPrompt = (): void => {
+  quitPromptWindow?.close();
+};
+
+const reinforceBlockerWindow = (
+  blockerWindow: BrowserWindow,
+  display: Display,
+): void => {
+  blockerWindow.setBounds(display.bounds);
+  blockerWindow.setAlwaysOnTop(true, 'screen-saver');
+  blockerWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  blockerWindow.setFullScreen(true);
+  blockerWindow.setKiosk(true);
+  if (blockerWindow.isMinimized()) {
+    blockerWindow.restore();
+  }
+  blockerWindow.show();
+  blockerWindow.moveTop();
+  blockerWindow.focus();
+};
+
 const createBlockerWindow = (display: Display, isPrimary: boolean): BrowserWindow => {
   const blockerWindow = new BrowserWindow({
     x: display.bounds.x,
@@ -152,6 +220,7 @@ const createBlockerWindow = (display: Display, isPrimary: boolean): BrowserWindo
     frame: false,
     resizable: false,
     movable: false,
+    focusable: true,
     minimizable: false,
     maximizable: false,
     closable: false,
@@ -191,8 +260,28 @@ const createBlockerWindow = (display: Display, isPrimary: boolean): BrowserWindo
   blockerWindow.on('blur', () => {
     if (latestRuntime?.blockerVisible) {
       setTimeout(() => {
+        blockerWindow.moveTop();
         blockerWindow.focus();
       }, 100);
+    }
+  });
+
+  blockerWindow.on('hide', () => {
+    if (latestRuntime?.blockerVisible) {
+      blockerWindow.show();
+    }
+  });
+
+  blockerWindow.on('minimize', () => {
+    if (latestRuntime?.blockerVisible) {
+      blockerWindow.restore();
+      blockerWindow.focus();
+    }
+  });
+
+  blockerWindow.on('leave-full-screen', () => {
+    if (latestRuntime?.blockerVisible) {
+      blockerWindow.setFullScreen(true);
     }
   });
 
@@ -231,9 +320,7 @@ const syncBlockerWindows = (): void => {
       blockerWindows.set(display.id, blockerWindow);
     }
 
-    blockerWindow.setBounds(display.bounds);
-    blockerWindow.show();
-    blockerWindow.focus();
+    reinforceBlockerWindow(blockerWindow, display);
   }
 
   for (const [displayId, blockerWindow] of blockerWindows.entries()) {
@@ -246,7 +333,11 @@ const syncBlockerWindows = (): void => {
 
 const broadcastRuntime = (runtime: RuntimeState): void => {
   latestRuntime = runtime;
+  if (runtime.blockerVisible) {
+    closeQuitPrompt();
+  }
   dashboardWindow?.webContents.send(RUNTIME_CHANNEL, runtime);
+  quitPromptWindow?.webContents.send(RUNTIME_CHANNEL, runtime);
   for (const blockerWindow of blockerWindows.values()) {
     blockerWindow.webContents.send(RUNTIME_CHANNEL, runtime);
   }
@@ -280,6 +371,7 @@ const registerIpc = (): void => {
   ipcMain.handle('protection:quit', (_event, pin?: string) => {
     const result = controller?.requestQuit(pin);
     if (result?.ok) {
+      closeQuitPrompt();
       isQuitting = true;
       setTimeout(() => {
         app.quit();
@@ -302,6 +394,7 @@ const createTray = (): void => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  closeQuitPrompt();
 });
 
 app.on('window-all-closed', () => {
@@ -330,9 +423,18 @@ const bootstrap = async (): Promise<void> => {
 
   powerMonitor.on('lock-screen', () => {
     screenLocked = true;
+    controller?.syncPresence(false);
   });
   powerMonitor.on('unlock-screen', () => {
     screenLocked = false;
+    controller?.syncPresence(false);
+  });
+  powerMonitor.on('suspend', () => {
+    controller?.syncPresence(false);
+  });
+  powerMonitor.on('resume', () => {
+    controller?.syncPresence(false);
+    syncBlockerWindows();
   });
 
   createDashboardWindow();

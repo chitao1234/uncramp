@@ -13,8 +13,14 @@ import {
   type SystemCapabilities,
 } from './shared/types';
 
-const parseRoute = (): { view: 'dashboard' | 'overlay'; primary: boolean } => {
+const parseRoute = (): {
+  view: 'dashboard' | 'overlay' | 'quit';
+  primary: boolean;
+} => {
   const hash = window.location.hash.replace(/^#/, '');
+  if (hash.startsWith('quit')) {
+    return { view: 'quit', primary: true };
+  }
   if (!hash.startsWith('overlay')) {
     return { view: 'dashboard', primary: true };
   }
@@ -485,6 +491,7 @@ const DashboardScreen = () => {
           </label>
           <button
             className="danger-button"
+            disabled={runtime.blockerVisible}
             onClick={async () => {
               const result = await window.uncramp.requestQuit(quitPin);
               if (!result.ok) {
@@ -495,6 +502,9 @@ const DashboardScreen = () => {
           >
             Quit app
           </button>
+          {runtime.blockerVisible ? (
+            <p className="muted">Quit is locked while a break blocker is active.</p>
+          ) : null}
         </section>
 
         <section className="panel history-panel">
@@ -518,6 +528,69 @@ const DashboardScreen = () => {
       </main>
 
       {status ? <div className="status-toast">{status}</div> : null}
+    </div>
+  );
+};
+
+const QuitPromptScreen = () => {
+  const [runtime, setRuntime] = useState<RuntimeState | null>(null);
+  const [pin, setPin] = useState('');
+  const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    void window.uncramp.getRuntimeSnapshot().then((snapshot) => {
+      if (active) {
+        setRuntime(snapshot);
+      }
+    });
+
+    const unsubscribe = window.uncramp.subscribeRuntime((snapshot) => {
+      setRuntime(snapshot);
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  return (
+    <div className="quit-screen">
+      <div className="quit-card">
+        <span className="eyebrow">Protected quit</span>
+        <h1>Enter the override PIN to exit uncramp.</h1>
+        <p className="muted">
+          {runtime?.blockerVisible
+            ? 'Quit is disabled while a break blocker is active.'
+            : 'This prompt is shown because protected hours are active.'}
+        </p>
+        <label>
+          <span>Override PIN</span>
+          <input
+            autoFocus
+            type="password"
+            value={pin}
+            onChange={(event) => setPin(event.target.value)}
+            placeholder="Required"
+          />
+        </label>
+        <button
+          className="danger-button"
+          disabled={runtime?.blockerVisible}
+          onClick={async () => {
+            const result = await window.uncramp.requestQuit(pin);
+            if (!result.ok) {
+              setStatus(result.error);
+            }
+          }}
+          type="button"
+        >
+          Quit now
+        </button>
+        {status ? <p className="message error">{status}</p> : null}
+      </div>
     </div>
   );
 };
@@ -627,7 +700,15 @@ const OverlayScreen = ({ primary }: { primary: boolean }) => {
 
 const App = () => {
   const route = parseRoute();
-  return route.view === 'overlay' ? <OverlayScreen primary={route.primary} /> : <DashboardScreen />;
+  if (route.view === 'overlay') {
+    return <OverlayScreen primary={route.primary} />;
+  }
+
+  if (route.view === 'quit') {
+    return <QuitPromptScreen />;
+  }
+
+  return <DashboardScreen />;
 };
 
 const rootElement = document.getElementById('app');

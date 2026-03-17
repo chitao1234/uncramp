@@ -13,6 +13,7 @@ import type {
   PersistedState,
   StoredSettings,
 } from '../shared/types';
+import { getLocalDayKeyFromIso } from './time';
 
 export class AppStore {
   private readonly baseDir: string;
@@ -95,7 +96,7 @@ export class AppStore {
         }
       })
       .filter((event): event is HistoryEvent => Boolean(event))
-      .filter((event) => event.atIso.startsWith(dayKey))
+      .filter((event) => getLocalDayKeyFromIso(event.atIso) === dayKey)
       .sort((left, right) => right.atIso.localeCompare(left.atIso));
   }
 }
