@@ -203,106 +203,104 @@ const OnboardingScreen = ({
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div className="screen-shell">
-      <SurfaceFrame
-        className="setup-surface"
-        status={error ? { message: error, tone: 'error' } : null}
-        statusDetail={autostartEnabled ? 'Autostart enabled' : 'Autostart disabled'}
-      >
-        <div className="setup-layout">
-          <section className="screen-heading">
-            <span className="panel-tag">Setup Utility</span>
-            <h1>Initial Security Configuration</h1>
-            <p>Configure protection before the controller begins enforcing breaks.</p>
-          </section>
-          <section className="intro-panel sunken-panel">
-            <div className="intro-block">
-              <span className="panel-tag">Console Summary</span>
-              <h1>Configure break enforcement before protection starts.</h1>
-              <p>
-                This utility tracks active work time, forces scheduled short breaks, and escalates
-                to long breaks after repeated cycles. The override PIN is required for emergency
-                unlocks and protected quit actions.
-              </p>
+    <SurfaceFrame
+      className="setup-surface"
+      status={error ? { message: error, tone: 'error' } : null}
+      statusDetail={autostartEnabled ? 'Autostart enabled' : 'Autostart disabled'}
+    >
+      <div className="setup-layout">
+        <section className="screen-heading">
+          <span className="panel-tag">Setup Utility</span>
+          <h1>Initial Security Configuration</h1>
+          <p>Configure protection before the controller begins enforcing breaks.</p>
+        </section>
+        <section className="intro-panel sunken-panel">
+          <div className="intro-block">
+            <span className="panel-tag">Console Summary</span>
+            <h1>Configure break enforcement before protection starts.</h1>
+            <p>
+              This utility tracks active work time, forces scheduled short breaks, and escalates to
+              long breaks after repeated cycles. The override PIN is required for emergency unlocks
+              and protected quit actions.
+            </p>
+          </div>
+          <dl className="facts-list">
+            <div>
+              <dt>Enforcement</dt>
+              <dd>Work timers only advance inside scheduled work hours.</dd>
             </div>
-            <dl className="facts-list">
-              <div>
-                <dt>Enforcement</dt>
-                <dd>Work timers only advance inside scheduled work hours.</dd>
-              </div>
-              <div>
-                <dt>Override path</dt>
-                <dd>PIN-protected emergency unlock and quit flow.</dd>
-              </div>
-              <div>
-                <dt>Startup mode</dt>
-                <dd>Tray launch can be enabled immediately after setup.</dd>
-              </div>
-            </dl>
-          </section>
+            <div>
+              <dt>Override path</dt>
+              <dd>PIN-protected emergency unlock and quit flow.</dd>
+            </div>
+            <div>
+              <dt>Startup mode</dt>
+              <dd>Tray launch can be enabled immediately after setup.</dd>
+            </div>
+          </dl>
+        </section>
 
-          <SectionFrame
-            className="setup-form-frame"
-            title="Security Initialization"
-            description="Enter the override PIN and decide whether the app should start automatically."
-          >
-            <div className="field-grid">
-              <label>
-                <span>Override PIN</span>
-                <input
-                  type="password"
-                  value={pin}
-                  onChange={(event) => setPin(event.target.value)}
-                  placeholder="Minimum length: 4"
-                />
-              </label>
-              <label>
-                <span>Confirm PIN</span>
-                <input
-                  type="password"
-                  value={confirmPin}
-                  onChange={(event) => setConfirmPin(event.target.value)}
-                  placeholder="Repeat override PIN"
-                />
-              </label>
-            </div>
-            <label className="checkbox-line option-line">
+        <SectionFrame
+          className="setup-form-frame"
+          title="Security Initialization"
+          description="Enter the override PIN and decide whether the app should start automatically."
+        >
+          <div className="field-grid">
+            <label>
+              <span>Override PIN</span>
               <input
-                checked={autostartEnabled}
-                onChange={(event) => setAutostartEnabled(event.target.checked)}
-                type="checkbox"
+                type="password"
+                value={pin}
+                onChange={(event) => setPin(event.target.value)}
+                placeholder="Minimum length: 4"
               />
-              <span>Start minimized in tray at login</span>
             </label>
-            {error ? <p className="message-strip error">{error}</p> : null}
-            <div className="button-row">
-              <button
-                className="primary-button"
-                onClick={async () => {
-                  if (pin !== confirmPin) {
-                    setError('PIN values must match.');
-                    return;
-                  }
-                  if (pin.trim().length < 4) {
-                    setError('PIN must be at least 4 characters.');
-                    return;
-                  }
+            <label>
+              <span>Confirm PIN</span>
+              <input
+                type="password"
+                value={confirmPin}
+                onChange={(event) => setConfirmPin(event.target.value)}
+                placeholder="Repeat override PIN"
+              />
+            </label>
+          </div>
+          <label className="checkbox-line option-line">
+            <input
+              checked={autostartEnabled}
+              onChange={(event) => setAutostartEnabled(event.target.checked)}
+              type="checkbox"
+            />
+            <span>Start minimized in tray at login</span>
+          </label>
+          {error ? <p className="message-strip error">{error}</p> : null}
+          <div className="button-row">
+            <button
+              className="primary-button"
+              onClick={async () => {
+                if (pin !== confirmPin) {
+                  setError('PIN values must match.');
+                  return;
+                }
+                if (pin.trim().length < 4) {
+                  setError('PIN must be at least 4 characters.');
+                  return;
+                }
 
-                  setError(null);
-                  const nextError = await onComplete(pin, autostartEnabled);
-                  if (nextError) {
-                    setError(nextError);
-                  }
-                }}
-                type="button"
-              >
-                Enable Protection
-              </button>
-            </div>
-          </SectionFrame>
-        </div>
-      </SurfaceFrame>
-    </div>
+                setError(null);
+                const nextError = await onComplete(pin, autostartEnabled);
+                if (nextError) {
+                  setError(nextError);
+                }
+              }}
+              type="button"
+            >
+              Enable Protection
+            </button>
+          </div>
+        </SectionFrame>
+      </div>
+    </SurfaceFrame>
   );
 };
 
@@ -421,383 +419,375 @@ const DashboardScreen = () => {
   }`;
 
   return (
-    <div className="screen-shell">
-      <SurfaceFrame
-        className="dashboard-surface"
-        status={status}
-        statusDetail={statusDetail}
-      >
-        <section className="screen-heading">
-          <span className="panel-tag">Control Console</span>
-          <h1>uncramp Session Manager</h1>
-          <p>Dense workstation controls for break scheduling, enforcement, and audit history.</p>
-        </section>
-        <header className="console-header">
-          <div className="summary-panel sunken-panel">
-            <span className="panel-tag">Runtime State</span>
-            <h1>{modeLabel(runtime)}</h1>
-            <p>{runtimeHeadline(runtime)}</p>
+    <SurfaceFrame className="dashboard-surface" status={status} statusDetail={statusDetail}>
+      <section className="screen-heading">
+        <span className="panel-tag">Control Console</span>
+        <h1>uncramp Session Manager</h1>
+        <p>Dense workstation controls for break scheduling, enforcement, and audit history.</p>
+      </section>
+      <header className="console-header">
+        <div className="summary-panel sunken-panel">
+          <span className="panel-tag">Runtime State</span>
+          <h1>{modeLabel(runtime)}</h1>
+          <p>{runtimeHeadline(runtime)}</p>
+        </div>
+        <div className="summary-side">
+          <div className="sunken-panel live-readout">
+            <span className="panel-tag">Current Time</span>
+            <strong>{new Date(runtime.currentTimeIso).toLocaleTimeString()}</strong>
+            <span>{runtime.workHoursActiveNow ? 'Inside work hours' : 'Outside work hours'}</span>
           </div>
-          <div className="summary-side">
-            <div className="sunken-panel live-readout">
-              <span className="panel-tag">Current Time</span>
-              <strong>{new Date(runtime.currentTimeIso).toLocaleTimeString()}</strong>
-              <span>{runtime.workHoursActiveNow ? 'Inside work hours' : 'Outside work hours'}</span>
-            </div>
-            <div className="sunken-panel live-readout">
-              <span className="panel-tag">Session Flags</span>
-              <strong>{capabilities.sessionType ?? 'Unknown session'}</strong>
-              <span>
-                Autostart {capabilities.autostartSupported ? 'supported' : 'unsupported'} | Blocker{' '}
-                {capabilities.allMonitorBlockersSupported ? 'all monitors' : 'primary only'}
-              </span>
-            </div>
+          <div className="sunken-panel live-readout">
+            <span className="panel-tag">Session Flags</span>
+            <strong>{capabilities.sessionType ?? 'Unknown session'}</strong>
+            <span>
+              Autostart {capabilities.autostartSupported ? 'supported' : 'unsupported'} | Blocker{' '}
+              {capabilities.allMonitorBlockersSupported ? 'all monitors' : 'primary only'}
+            </span>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <section className="metric-grid">
-          <MetricCell
-            label="Next Enforcement"
-            value={
-              runtime.mode === 'break'
-                ? formatDuration(runtime.remainingBreakSeconds)
-                : formatDuration(runtime.untilNextBreakSeconds)
-            }
-            detail={
-              runtime.mode === 'break'
-                ? `${runtime.currentBreakKind ?? 'short'} break remaining`
-                : `${runtime.nextBreakKind} break countdown`
-            }
-          />
-          <MetricCell
-            label="Active Work Today"
-            value={formatDuration(runtime.activeWorkSeconds)}
-            detail="Tracked inside scheduled windows"
-          />
-          <MetricCell
-            label="Postpones Remaining"
-            value={String(runtime.remainingPostponesToday)}
-            detail={`Budget ${settings.dailyPostponeBudget} per day`}
-          />
-          <MetricCell
-            label="Long Break Cadence"
-            value={`Every ${settings.longBreakEvery}`}
-            detail={`${runtime.shortBreaksSinceLongBreak} short breaks since last long break`}
-          />
-        </section>
+      <section className="metric-grid">
+        <MetricCell
+          label="Next Enforcement"
+          value={
+            runtime.mode === 'break'
+              ? formatDuration(runtime.remainingBreakSeconds)
+              : formatDuration(runtime.untilNextBreakSeconds)
+          }
+          detail={
+            runtime.mode === 'break'
+              ? `${runtime.currentBreakKind ?? 'short'} break remaining`
+              : `${runtime.nextBreakKind} break countdown`
+          }
+        />
+        <MetricCell
+          label="Active Work Today"
+          value={formatDuration(runtime.activeWorkSeconds)}
+          detail="Tracked inside scheduled windows"
+        />
+        <MetricCell
+          label="Postpones Remaining"
+          value={String(runtime.remainingPostponesToday)}
+          detail={`Budget ${settings.dailyPostponeBudget} per day`}
+        />
+        <MetricCell
+          label="Long Break Cadence"
+          value={`Every ${settings.longBreakEvery}`}
+          detail={`${runtime.shortBreaksSinceLongBreak} short breaks since last long break`}
+        />
+      </section>
 
-        <main className="workspace-grid">
+      <main className="workspace-grid">
+        <SectionFrame
+          title="Operations"
+          description="Use these controls for temporary pauses and runtime inspection."
+        >
+          <div className="button-row">
+            <button
+              className="primary-button"
+              onClick={() => void window.uncramp.pauseProtection(60)}
+              type="button"
+            >
+              Pause 1 Hour
+            </button>
+            <button
+              className="secondary-button"
+              onClick={() => void window.uncramp.resumeProtection()}
+              type="button"
+            >
+              Resume Protection
+            </button>
+          </div>
+          <dl className="facts-grid">
+            <div>
+              <dt>Mode</dt>
+              <dd>{runtime.mode}</dd>
+            </div>
+            <div>
+              <dt>Work hours</dt>
+              <dd>{runtime.workHoursActiveNow ? 'Active' : 'Inactive'}</dd>
+            </div>
+            <div>
+              <dt>Blocker coverage</dt>
+              <dd>{draft.monitorCoverage}</dd>
+            </div>
+            <div>
+              <dt>Packaged</dt>
+              <dd>{capabilities.packaged ? 'Yes' : 'No'}</dd>
+            </div>
+          </dl>
+        </SectionFrame>
+
+        <SectionFrame
+          title="Break Timing"
+          description="These settings update the main-process controller immediately after save."
+        >
+          <div className="field-grid dense-grid">
+            <label>
+              <span>Work interval (min)</span>
+              <input
+                type="number"
+                min={5}
+                value={draft.workIntervalMinutes}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    workIntervalMinutes: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              <span>Short break (min)</span>
+              <input
+                type="number"
+                min={1}
+                value={draft.shortBreakMinutes}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    shortBreakMinutes: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              <span>Long break (min)</span>
+              <input
+                type="number"
+                min={5}
+                value={draft.longBreakMinutes}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    longBreakMinutes: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              <span>Long break every</span>
+              <input
+                type="number"
+                min={2}
+                value={draft.longBreakEvery}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    longBreakEvery: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              <span>Postpone minutes</span>
+              <input
+                type="number"
+                min={1}
+                value={draft.postponeMinutes}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    postponeMinutes: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              <span>Daily postpone budget</span>
+              <input
+                type="number"
+                min={0}
+                value={draft.dailyPostponeBudget}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    dailyPostponeBudget: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              <span>Idle threshold (sec)</span>
+              <input
+                type="number"
+                min={15}
+                value={draft.idleThresholdSeconds}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    idleThresholdSeconds: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              <span>Monitor coverage</span>
+              <select
+                value={draft.monitorCoverage}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    monitorCoverage: event.target.value as AppSettings['monitorCoverage'],
+                  })
+                }
+              >
+                <option value="all">All monitors</option>
+                <option value="primary">Primary monitor only</option>
+              </select>
+            </label>
+          </div>
+          <div className="subsection-row">
+            <label className="checkbox-line option-line">
+              <input
+                checked={draft.autostartEnabled}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    autostartEnabled: event.target.checked,
+                  })
+                }
+                type="checkbox"
+              />
+              <span>Start in tray at login</span>
+            </label>
+            <button className="primary-button" onClick={() => void saveSettings()} type="button">
+              Save Settings
+            </button>
+          </div>
+        </SectionFrame>
+
+        <SectionFrame
+          title="Work Hours Table"
+          description="Only active work inside these daily windows advances the timer."
+        >
+          <ScheduleEditor
+            schedule={draft.workSchedule}
+            onChange={(day, patch) => {
+              setDraft({
+                ...draft,
+                workSchedule: {
+                  ...draft.workSchedule,
+                  [day]: {
+                    ...draft.workSchedule[day],
+                    ...patch,
+                  },
+                },
+              });
+            }}
+          />
+        </SectionFrame>
+
+        <SectionFrame
+          title="Protected Quit"
+          description="During active hours, the override PIN is required before the app can exit."
+        >
+          <label>
+            <span>Override PIN</span>
+            <input
+              type="password"
+              value={quitPin}
+              onChange={(event) => setQuitPin(event.target.value)}
+              placeholder="Enter PIN to quit now"
+            />
+          </label>
+          <div className="button-row">
+            <button
+              className="danger-button"
+              disabled={runtime.blockerVisible}
+              onClick={async () => {
+                const result = await window.uncramp.requestQuit(quitPin);
+                if (!result.ok) {
+                  setStatus({ message: result.error, tone: 'error' });
+                }
+              }}
+              type="button"
+            >
+              Quit App
+            </button>
+          </div>
+          <p className="section-note">
+            {runtime.blockerVisible
+              ? 'Quit is locked while a break blocker is active.'
+              : 'Quit prompt is protected because the current schedule is active.'}
+          </p>
+        </SectionFrame>
+
+        {capabilities.testModeEnabled ? (
           <SectionFrame
-            title="Operations"
-            description="Use these controls for temporary pauses and runtime inspection."
+            title="Test Mode"
+            description="Force blocker flows without waiting for the normal work timer."
           >
             <div className="button-row">
               <button
                 className="primary-button"
-                onClick={() => void window.uncramp.pauseProtection(60)}
+                onClick={() =>
+                  void runTestAction(window.uncramp.forceBreak('short'), 'Forced a short break.')
+                }
                 type="button"
               >
-                Pause 1 Hour
+                Force Short Break
               </button>
               <button
                 className="secondary-button"
-                onClick={() => void window.uncramp.resumeProtection()}
+                onClick={() =>
+                  void runTestAction(window.uncramp.forceBreak('long'), 'Forced a long break.')
+                }
                 type="button"
               >
-                Resume Protection
+                Force Long Break
               </button>
-            </div>
-            <dl className="facts-grid">
-              <div>
-                <dt>Mode</dt>
-                <dd>{runtime.mode}</dd>
-              </div>
-              <div>
-                <dt>Work hours</dt>
-                <dd>{runtime.workHoursActiveNow ? 'Active' : 'Inactive'}</dd>
-              </div>
-              <div>
-                <dt>Blocker coverage</dt>
-                <dd>{draft.monitorCoverage}</dd>
-              </div>
-              <div>
-                <dt>Packaged</dt>
-                <dd>{capabilities.packaged ? 'Yes' : 'No'}</dd>
-              </div>
-            </dl>
-          </SectionFrame>
-
-          <SectionFrame
-            title="Break Timing"
-            description="These settings update the main-process controller immediately after save."
-          >
-            <div className="field-grid dense-grid">
-              <label>
-                <span>Work interval (min)</span>
-                <input
-                  type="number"
-                  min={5}
-                  value={draft.workIntervalMinutes}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      workIntervalMinutes: Number(event.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                <span>Short break (min)</span>
-                <input
-                  type="number"
-                  min={1}
-                  value={draft.shortBreakMinutes}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      shortBreakMinutes: Number(event.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                <span>Long break (min)</span>
-                <input
-                  type="number"
-                  min={5}
-                  value={draft.longBreakMinutes}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      longBreakMinutes: Number(event.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                <span>Long break every</span>
-                <input
-                  type="number"
-                  min={2}
-                  value={draft.longBreakEvery}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      longBreakEvery: Number(event.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                <span>Postpone minutes</span>
-                <input
-                  type="number"
-                  min={1}
-                  value={draft.postponeMinutes}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      postponeMinutes: Number(event.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                <span>Daily postpone budget</span>
-                <input
-                  type="number"
-                  min={0}
-                  value={draft.dailyPostponeBudget}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      dailyPostponeBudget: Number(event.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                <span>Idle threshold (sec)</span>
-                <input
-                  type="number"
-                  min={15}
-                  value={draft.idleThresholdSeconds}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      idleThresholdSeconds: Number(event.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                <span>Monitor coverage</span>
-                <select
-                  value={draft.monitorCoverage}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      monitorCoverage: event.target.value as AppSettings['monitorCoverage'],
-                    })
-                  }
-                >
-                  <option value="all">All monitors</option>
-                  <option value="primary">Primary monitor only</option>
-                </select>
-              </label>
-            </div>
-            <div className="subsection-row">
-              <label className="checkbox-line option-line">
-                <input
-                  checked={draft.autostartEnabled}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      autostartEnabled: event.target.checked,
-                    })
-                  }
-                  type="checkbox"
-                />
-                <span>Start in tray at login</span>
-              </label>
-              <button className="primary-button" onClick={() => void saveSettings()} type="button">
-                Save Settings
-              </button>
-            </div>
-          </SectionFrame>
-
-          <SectionFrame
-            title="Work Hours Table"
-            description="Only active work inside these daily windows advances the timer."
-          >
-            <ScheduleEditor
-              schedule={draft.workSchedule}
-              onChange={(day, patch) => {
-                setDraft({
-                  ...draft,
-                  workSchedule: {
-                    ...draft.workSchedule,
-                    [day]: {
-                      ...draft.workSchedule[day],
-                      ...patch,
-                    },
-                  },
-                });
-              }}
-            />
-          </SectionFrame>
-
-          <SectionFrame
-            title="Protected Quit"
-            description="During active hours, the override PIN is required before the app can exit."
-          >
-            <label>
-              <span>Override PIN</span>
-              <input
-                type="password"
-                value={quitPin}
-                onChange={(event) => setQuitPin(event.target.value)}
-                placeholder="Enter PIN to quit now"
-              />
-            </label>
-            <div className="button-row">
               <button
-                className="danger-button"
-                disabled={runtime.blockerVisible}
-                onClick={async () => {
-                  const result = await window.uncramp.requestQuit(quitPin);
-                  if (!result.ok) {
-                    setStatus({ message: result.error, tone: 'error' });
-                  }
-                }}
+                className="secondary-button"
+                disabled={!runtime.blockerVisible}
+                onClick={() =>
+                  void runTestAction(window.uncramp.endBreakNow(), 'Ended the current break.')
+                }
                 type="button"
               >
-                Quit App
+                End Break Now
+              </button>
+              <button
+                className="secondary-button"
+                onClick={() =>
+                  void runTestAction(
+                    window.uncramp.resetPostponeBudget(),
+                    'Reset postpone budget.',
+                  )
+                }
+                type="button"
+              >
+                Reset Postpones
               </button>
             </div>
-            <p className="section-note">
-              {runtime.blockerVisible
-                ? 'Quit is locked while a break blocker is active.'
-                : 'Quit prompt is protected because the current schedule is active.'}
-            </p>
           </SectionFrame>
+        ) : null}
 
-          {capabilities.testModeEnabled ? (
-            <SectionFrame
-              title="Test Mode"
-              description="Force blocker flows without waiting for the normal work timer."
-            >
-              <div className="button-row">
-                <button
-                  className="primary-button"
-                  onClick={() =>
-                    void runTestAction(window.uncramp.forceBreak('short'), 'Forced a short break.')
-                  }
-                  type="button"
-                >
-                  Force Short Break
-                </button>
-                <button
-                  className="secondary-button"
-                  onClick={() =>
-                    void runTestAction(window.uncramp.forceBreak('long'), 'Forced a long break.')
-                  }
-                  type="button"
-                >
-                  Force Long Break
-                </button>
-                <button
-                  className="secondary-button"
-                  disabled={!runtime.blockerVisible}
-                  onClick={() =>
-                    void runTestAction(window.uncramp.endBreakNow(), 'Ended the current break.')
-                  }
-                  type="button"
-                >
-                  End Break Now
-                </button>
-                <button
-                  className="secondary-button"
-                  onClick={() =>
-                    void runTestAction(
-                      window.uncramp.resetPostponeBudget(),
-                      'Reset postpone budget.',
-                    )
-                  }
-                  type="button"
-                >
-                  Reset Postpones
-                </button>
-              </div>
-            </SectionFrame>
-          ) : null}
-
-          <SectionFrame
-            className="history-frame"
-            title="Event Log"
-            description="All break, postpone, unlock, and configuration actions are logged locally."
-          >
-            <div className="history-table">
-              <div className="history-table-header">
-                <span>Time</span>
-                <span>Summary</span>
-                <span>Type</span>
-              </div>
-              {history.map((event) => (
-                <article className="history-table-row" key={event.id}>
-                  <span>{new Date(event.atIso).toLocaleTimeString()}</span>
-                  <strong>{event.summary}</strong>
-                  <span>{event.type}</span>
-                </article>
-              ))}
-              {history.length === 0 ? (
-                <p className="section-note">No events logged yet today.</p>
-              ) : null}
+        <SectionFrame
+          className="history-frame"
+          title="Event Log"
+          description="All break, postpone, unlock, and configuration actions are logged locally."
+        >
+          <div className="history-table">
+            <div className="history-table-header">
+              <span>Time</span>
+              <span>Summary</span>
+              <span>Type</span>
             </div>
-          </SectionFrame>
-        </main>
-      </SurfaceFrame>
-    </div>
+            {history.map((event) => (
+              <article className="history-table-row" key={event.id}>
+                <span>{new Date(event.atIso).toLocaleTimeString()}</span>
+                <strong>{event.summary}</strong>
+                <span>{event.type}</span>
+              </article>
+            ))}
+            {history.length === 0 ? <p className="section-note">No events logged yet today.</p> : null}
+          </div>
+        </SectionFrame>
+      </main>
+    </SurfaceFrame>
   );
 };
 
@@ -826,61 +816,59 @@ const QuitPromptScreen = () => {
   }, []);
 
   return (
-    <div className="screen-shell dialog-shell">
-      <SurfaceFrame
-        className="dialog-surface"
-        status={status ? { message: status, tone: 'error' } : null}
-        statusDetail={runtime?.blockerVisible ? 'Exit locked' : 'PIN required'}
-      >
-        <div className="dialog-layout">
-          <section className="screen-heading compact-heading">
-            <span className="panel-tag">Protected Quit</span>
-            <h1>Session Exit Verification</h1>
-            <p>Quit actions during scheduled work require the override PIN.</p>
-          </section>
-          <section className="sunken-panel dialog-banner">
-            <span className="panel-tag">Exit Notice</span>
-            <h1>Enter the override PIN to exit uncramp.</h1>
-            <p>
-              {runtime?.blockerVisible
-                ? 'Quit is disabled while a break blocker is active.'
-                : 'Protected work hours are currently active, so the PIN is required.'}
-            </p>
-          </section>
-          <SectionFrame
-            title="Verification"
-            description="Provide the override PIN to request an immediate exit."
-          >
-            <label>
-              <span>Override PIN</span>
-              <input
-                autoFocus
-                type="password"
-                value={pin}
-                onChange={(event) => setPin(event.target.value)}
-                placeholder="Required"
-              />
-            </label>
-            <div className="button-row">
-              <button
-                className="danger-button"
-                disabled={runtime?.blockerVisible}
-                onClick={async () => {
-                  const result = await window.uncramp.requestQuit(pin);
-                  if (!result.ok) {
-                    setStatus(result.error);
-                  }
-                }}
-                type="button"
-              >
-                Quit Now
-              </button>
-            </div>
-            {status ? <p className="message-strip error">{status}</p> : null}
-          </SectionFrame>
-        </div>
-      </SurfaceFrame>
-    </div>
+    <SurfaceFrame
+      className="dialog-surface"
+      status={status ? { message: status, tone: 'error' } : null}
+      statusDetail={runtime?.blockerVisible ? 'Exit locked' : 'PIN required'}
+    >
+      <div className="dialog-layout">
+        <section className="screen-heading compact-heading">
+          <span className="panel-tag">Protected Quit</span>
+          <h1>Session Exit Verification</h1>
+          <p>Quit actions during scheduled work require the override PIN.</p>
+        </section>
+        <section className="sunken-panel dialog-banner">
+          <span className="panel-tag">Exit Notice</span>
+          <h1>Enter the override PIN to exit uncramp.</h1>
+          <p>
+            {runtime?.blockerVisible
+              ? 'Quit is disabled while a break blocker is active.'
+              : 'Protected work hours are currently active, so the PIN is required.'}
+          </p>
+        </section>
+        <SectionFrame
+          title="Verification"
+          description="Provide the override PIN to request an immediate exit."
+        >
+          <label>
+            <span>Override PIN</span>
+            <input
+              autoFocus
+              type="password"
+              value={pin}
+              onChange={(event) => setPin(event.target.value)}
+              placeholder="Required"
+            />
+          </label>
+          <div className="button-row">
+            <button
+              className="danger-button"
+              disabled={runtime?.blockerVisible}
+              onClick={async () => {
+                const result = await window.uncramp.requestQuit(pin);
+                if (!result.ok) {
+                  setStatus(result.error);
+                }
+              }}
+              type="button"
+            >
+              Quit Now
+            </button>
+          </div>
+          {status ? <p className="message-strip error">{status}</p> : null}
+        </SectionFrame>
+      </div>
+    </SurfaceFrame>
   );
 };
 
@@ -919,134 +907,129 @@ const OverlayScreen = ({ primary }: { primary: boolean }) => {
   }
 
   return (
-    <div className="screen-shell overlay-shell">
-      <SurfaceFrame
-        className="overlay-surface"
-        status={status ? { message: status, tone: 'error' } : null}
-        statusDetail={primary ? 'Operator controls available' : 'Read-only mirror'}
-      >
-        <div className="overlay-layout">
-          <section className="screen-heading compact-heading">
-            <span className="panel-tag">Break Console</span>
-            <h1>{primary ? 'Primary Display Control' : 'Secondary Display Mirror'}</h1>
-            <p>Break enforcement remains active until the current timer completes.</p>
-          </section>
-          <section
-            className={cx(
-              'break-banner',
-              runtime.currentBreakKind === 'long' && 'break-banner-long',
-            )}
-          >
-            <span className="panel-tag">Break Required</span>
-            <h1>
-              {runtime.currentBreakKind === 'long'
-                ? 'Take the long break.'
-                : 'Step away for a moment.'}
-            </h1>
-            <p>The timer is locked to wall clock until the current break completes.</p>
-          </section>
+    <SurfaceFrame
+      className="overlay-surface"
+      status={status ? { message: status, tone: 'error' } : null}
+      statusDetail={primary ? 'Operator controls available' : 'Read-only mirror'}
+    >
+      <div className="overlay-layout">
+        <section className="screen-heading compact-heading">
+          <span className="panel-tag">Break Console</span>
+          <h1>{primary ? 'Primary Display Control' : 'Secondary Display Mirror'}</h1>
+          <p>Break enforcement remains active until the current timer completes.</p>
+        </section>
+        <section
+          className={cx('break-banner', runtime.currentBreakKind === 'long' && 'break-banner-long')}
+        >
+          <span className="panel-tag">Break Required</span>
+          <h1>
+            {runtime.currentBreakKind === 'long'
+              ? 'Take the long break.'
+              : 'Step away for a moment.'}
+          </h1>
+          <p>The timer is locked to wall clock until the current break completes.</p>
+        </section>
 
-          <section className="sunken-panel countdown-panel">
-            <span className="panel-tag">Remaining Time</span>
-            <p className="overlay-countdown">{formatDuration(runtime.remainingBreakSeconds)}</p>
-            <span>
-              {runtime.canPostpone
-                ? 'One postpone request may still be available.'
-                : 'Postpone request unavailable for this break.'}
-            </span>
-          </section>
+        <section className="sunken-panel countdown-panel">
+          <span className="panel-tag">Remaining Time</span>
+          <p className="overlay-countdown">{formatDuration(runtime.remainingBreakSeconds)}</p>
+          <span>
+            {runtime.canPostpone
+              ? 'One postpone request may still be available.'
+              : 'Postpone request unavailable for this break.'}
+          </span>
+        </section>
 
-          {primary ? (
-            <div className="overlay-columns">
-              <SectionFrame
-                title="Operator Actions"
-                description="Use postpones sparingly. These actions affect the active break immediately."
-              >
-                <div className="button-row">
+        {primary ? (
+          <div className="overlay-columns">
+            <SectionFrame
+              title="Operator Actions"
+              description="Use postpones sparingly. These actions affect the active break immediately."
+            >
+              <div className="button-row">
+                <button
+                  className="primary-button"
+                  disabled={!runtime.canPostpone}
+                  onClick={async () => {
+                    const result = await window.uncramp.postponeBreak();
+                    if (!result.ok) {
+                      setStatus(result.error);
+                    }
+                  }}
+                  type="button"
+                >
+                  Postpone {runtime.canPostpone ? '5 Min' : 'Unavailable'}
+                </button>
+                {capabilities?.testModeEnabled ? (
                   <button
-                    className="primary-button"
-                    disabled={!runtime.canPostpone}
+                    className="secondary-button"
                     onClick={async () => {
-                      const result = await window.uncramp.postponeBreak();
-                      if (!result.ok) {
-                        setStatus(result.error);
-                      }
-                    }}
-                    type="button"
-                  >
-                    Postpone {runtime.canPostpone ? '5 Min' : 'Unavailable'}
-                  </button>
-                  {capabilities?.testModeEnabled ? (
-                    <button
-                      className="secondary-button"
-                      onClick={async () => {
-                        const result = await window.uncramp.endBreakNow();
-                        if (!result.ok) {
-                          setStatus(result.error);
-                          return;
-                        }
-
-                        setStatus('Ended the current break.');
-                      }}
-                      type="button"
-                    >
-                      End Break Now
-                    </button>
-                  ) : null}
-                </div>
-              </SectionFrame>
-
-              <SectionFrame
-                title="Emergency Unlock"
-                description="PIN verification and a short reason are required before ending the break early."
-              >
-                <label>
-                  <span>Override PIN</span>
-                  <input
-                    type="password"
-                    value={pin}
-                    onChange={(event) => setPin(event.target.value)}
-                    placeholder="Required"
-                  />
-                </label>
-                <label>
-                  <span>Reason</span>
-                  <textarea
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                    placeholder="Brief reason for ending the break early"
-                  />
-                </label>
-                <div className="button-row">
-                  <button
-                    className="danger-button"
-                    onClick={async () => {
-                      const result = await window.uncramp.emergencyUnlock(pin, reason);
+                      const result = await window.uncramp.endBreakNow();
                       if (!result.ok) {
                         setStatus(result.error);
                         return;
                       }
 
-                      setStatus('Break ended early.');
+                      setStatus('Ended the current break.');
                     }}
                     type="button"
                   >
-                    End Break Early
+                    End Break Now
                   </button>
-                </div>
-              </SectionFrame>
-            </div>
-          ) : (
-            <SectionFrame
-              title="Secondary Display"
-              description="This screen mirrors the break state. Use the primary display for postpones or unlocks."
-            >
-              <p className="section-note">Operator controls are intentionally limited on this monitor.</p>
+                ) : null}
+              </div>
             </SectionFrame>
-          )}
-        </div>
-      </SurfaceFrame>
-    </div>
+
+            <SectionFrame
+              title="Emergency Unlock"
+              description="PIN verification and a short reason are required before ending the break early."
+            >
+              <label>
+                <span>Override PIN</span>
+                <input
+                  type="password"
+                  value={pin}
+                  onChange={(event) => setPin(event.target.value)}
+                  placeholder="Required"
+                />
+              </label>
+              <label>
+                <span>Reason</span>
+                <textarea
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  placeholder="Brief reason for ending the break early"
+                />
+              </label>
+              <div className="button-row">
+                <button
+                  className="danger-button"
+                  onClick={async () => {
+                    const result = await window.uncramp.emergencyUnlock(pin, reason);
+                    if (!result.ok) {
+                      setStatus(result.error);
+                      return;
+                    }
+
+                    setStatus('Break ended early.');
+                  }}
+                  type="button"
+                >
+                  End Break Early
+                </button>
+              </div>
+            </SectionFrame>
+          </div>
+        ) : (
+          <SectionFrame
+            title="Secondary Display"
+            description="This screen mirrors the break state. Use the primary display for postpones or unlocks."
+          >
+            <p className="section-note">Operator controls are intentionally limited on this monitor.</p>
+          </SectionFrame>
+        )}
+      </div>
+    </SurfaceFrame>
   );
 };
 

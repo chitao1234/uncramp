@@ -32,6 +32,7 @@ body,
 }
 
 body {
+  min-height: 100vh;
   font-family: var(--font-sans);
   color: var(--text);
   background:
@@ -44,6 +45,11 @@ body {
       transparent 48px
     ),
     linear-gradient(180deg, var(--desktop) 0%, var(--desktop-shadow) 100%);
+}
+
+#app {
+  min-height: 100vh;
+  display: grid;
 }
 
 button,
@@ -131,19 +137,9 @@ dd {
   margin: 0;
 }
 
-.screen-shell {
-  min-height: 100vh;
-  padding: 14px;
-}
-
-.dialog-shell {
-  display: grid;
-  place-items: center;
-}
-
 .console-surface {
   width: min(100%, 1480px);
-  min-height: calc(100vh - 28px);
+  min-height: 100vh;
   margin: 0 auto;
   display: grid;
   grid-template-rows: 1fr auto;
@@ -167,11 +163,13 @@ dd {
 .dialog-surface {
   width: min(100%, 760px);
   min-height: auto;
+  place-self: center;
 }
 
 .overlay-surface {
   width: min(100%, 1180px);
   min-height: auto;
+  justify-self: center;
 }
 
 .surface-body {
@@ -634,14 +632,6 @@ dd {
 }
 
 @media (max-width: 780px) {
-  .screen-shell {
-    padding: 8px;
-  }
-
-  .console-surface {
-    min-height: calc(100vh - 16px);
-  }
-
   .metric-grid,
   .workspace-grid,
   .facts-grid {
