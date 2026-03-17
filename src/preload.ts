@@ -23,6 +23,9 @@ const api: UncrampApi = {
   emergencyUnlock: (pin, reason) =>
     ipcRenderer.invoke('protection:emergencyUnlock', pin, reason),
   requestQuit: (pin) => ipcRenderer.invoke('protection:quit', pin),
+  forceBreak: (kind) => ipcRenderer.invoke('test:forceBreak', kind),
+  endBreakNow: () => ipcRenderer.invoke('test:endBreakNow'),
+  resetPostponeBudget: () => ipcRenderer.invoke('test:resetPostponeBudget'),
   getHistoryToday: () => ipcRenderer.invoke('history:listToday'),
   getCapabilities: () => ipcRenderer.invoke('system:getCapabilities'),
 };

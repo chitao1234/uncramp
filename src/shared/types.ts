@@ -125,6 +125,7 @@ export interface SystemCapabilities {
   packaged: boolean;
   autostartSupported: boolean;
   allMonitorBlockersSupported: boolean;
+  testModeEnabled: boolean;
 }
 
 export type ActionResult<T = void> =
@@ -146,6 +147,9 @@ export interface UncrampApi {
     reason: string,
   ) => Promise<ActionResult<RuntimeState>>;
   requestQuit: (pin?: string) => Promise<ActionResult<boolean>>;
+  forceBreak: (kind: BreakKind) => Promise<ActionResult<RuntimeState>>;
+  endBreakNow: () => Promise<ActionResult<RuntimeState>>;
+  resetPostponeBudget: () => Promise<ActionResult<RuntimeState>>;
   getHistoryToday: () => Promise<HistoryEvent[]>;
   getCapabilities: () => Promise<SystemCapabilities>;
 }

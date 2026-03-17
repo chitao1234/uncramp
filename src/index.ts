@@ -25,6 +25,8 @@ if (squirrelStartup) {
 }
 
 const RUNTIME_CHANNEL = 'runtime:changed';
+const TEST_MODE_ENABLED =
+  process.argv.includes('--test-mode') || process.env.UNCRAMP_TEST_MODE === '1';
 const TRAY_ICON_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="14" fill="#102030"/>
@@ -379,6 +381,11 @@ const registerIpc = (): void => {
     }
     return result;
   });
+  ipcMain.handle('test:forceBreak', (_event, kind: 'short' | 'long') =>
+    controller?.forceBreak(kind),
+  );
+  ipcMain.handle('test:endBreakNow', () => controller?.endBreakNow());
+  ipcMain.handle('test:resetPostponeBudget', () => controller?.resetPostponeBudget());
   ipcMain.handle('history:listToday', () => controller?.getHistoryToday() ?? []);
   ipcMain.handle('system:getCapabilities', () => controller?.getCapabilities() ?? null);
 };
@@ -419,6 +426,7 @@ const bootstrap = async (): Promise<void> => {
     onRuntimeState: (runtime) => {
       broadcastRuntime(runtime);
     },
+    testModeEnabled: TEST_MODE_ENABLED,
   });
 
   powerMonitor.on('lock-screen', () => {

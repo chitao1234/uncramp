@@ -269,6 +269,25 @@ const DashboardScreen = () => {
     setStatus('Settings saved.');
   };
 
+  const runTestAction = async (
+    action: Promise<{ ok: boolean; error?: string }>,
+    successMessage: string,
+  ): Promise<void> => {
+    const result = await action;
+    if (!result.ok) {
+      setStatus(result.error ?? 'Test action failed.');
+      return;
+    }
+
+    const [nextRuntime, nextHistory] = await Promise.all([
+      window.uncramp.getRuntimeSnapshot(),
+      window.uncramp.getHistoryToday(),
+    ]);
+    setRuntime(nextRuntime);
+    setHistory(nextHistory);
+    setStatus(successMessage);
+  };
+
   return (
     <div className="dashboard">
       <header className="hero-panel">
@@ -507,6 +526,66 @@ const DashboardScreen = () => {
           ) : null}
         </section>
 
+        {capabilities.testModeEnabled ? (
+          <section className="panel">
+            <div className="section-header">
+              <h2>Test mode</h2>
+              <p>Use these controls to force blocker flows without waiting for the normal timer.</p>
+            </div>
+            <div className="button-row">
+              <button
+                className="primary-button"
+                onClick={() =>
+                  void runTestAction(
+                    window.uncramp.forceBreak('short'),
+                    'Forced a short break.',
+                  )
+                }
+                type="button"
+              >
+                Force short break
+              </button>
+              <button
+                className="secondary-button"
+                onClick={() =>
+                  void runTestAction(
+                    window.uncramp.forceBreak('long'),
+                    'Forced a long break.',
+                  )
+                }
+                type="button"
+              >
+                Force long break
+              </button>
+              <button
+                className="secondary-button"
+                disabled={!runtime.blockerVisible}
+                onClick={() =>
+                  void runTestAction(
+                    window.uncramp.endBreakNow(),
+                    'Ended the current break.',
+                  )
+                }
+                type="button"
+              >
+                End break now
+              </button>
+              <button
+                className="secondary-button"
+                onClick={() =>
+                  void runTestAction(
+                    window.uncramp.resetPostponeBudget(),
+                    'Reset postpone budget.',
+                  )
+                }
+                type="button"
+              >
+                Reset postpones
+              </button>
+            </div>
+          </section>
+        ) : null}
+
         <section className="panel history-panel">
           <div className="section-header">
             <h2>Today&apos;s history</h2>
@@ -597,6 +676,7 @@ const QuitPromptScreen = () => {
 
 const OverlayScreen = ({ primary }: { primary: boolean }) => {
   const [runtime, setRuntime] = useState<RuntimeState | null>(null);
+  const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
   const [pin, setPin] = useState('');
   const [reason, setReason] = useState('');
   const [status, setStatus] = useState<string | null>(null);
@@ -604,9 +684,13 @@ const OverlayScreen = ({ primary }: { primary: boolean }) => {
   useEffect(() => {
     let active = true;
 
-    void window.uncramp.getRuntimeSnapshot().then((snapshot) => {
+    void Promise.all([
+      window.uncramp.getRuntimeSnapshot(),
+      window.uncramp.getCapabilities(),
+    ]).then(([snapshot, nextCapabilities]) => {
       if (active) {
         setRuntime(snapshot);
+        setCapabilities(nextCapabilities);
       }
     });
 
@@ -650,6 +734,23 @@ const OverlayScreen = ({ primary }: { primary: boolean }) => {
               >
                 Postpone {runtime.canPostpone ? '5 min' : 'unavailable'}
               </button>
+              {capabilities?.testModeEnabled ? (
+                <button
+                  className="secondary-button"
+                  onClick={async () => {
+                    const result = await window.uncramp.endBreakNow();
+                    if (!result.ok) {
+                      setStatus(result.error);
+                      return;
+                    }
+
+                    setStatus('Ended the current break.');
+                  }}
+                  type="button"
+                >
+                  End break now
+                </button>
+              ) : null}
             </div>
 
             <div className="unlock-panel">

@@ -218,6 +218,59 @@ export class ProtectionEngine {
     };
   }
 
+  forceBreak(nowMs: number, kind: BreakKind): EngineResult {
+    const events: HistoryEvent[] = [];
+    this.state.activeWorkMs = this.settings.workIntervalMinutes * 60_000;
+    this.state.pendingBreakKind = kind;
+    this.state.currentBreakKind = kind;
+    this.state.breakEndsAtMs =
+      nowMs +
+      (kind === 'long' ? this.settings.longBreakMinutes : this.settings.shortBreakMinutes) *
+        60_000;
+    this.state.blockerVisible = true;
+    this.state.lastActiveTickAtMs = null;
+    this.state.pauseEndsAtMs = null;
+    this.state.mode = 'break';
+
+    events.push(
+      createEvent('break-started', nowMs, `${kind} break forced from test mode`, {
+        kind,
+        source: 'test-mode',
+      }),
+    );
+
+    return { changed: true, events };
+  }
+
+  endBreakNow(nowMs: number): EngineResult {
+    if (this.state.mode !== 'break') {
+      return { changed: false, events: [] };
+    }
+
+    const events: HistoryEvent[] = [];
+    this.finishBreak(nowMs, events);
+    events.push(
+      createEvent('break-completed', nowMs, 'Break ended from test mode', {
+        source: 'test-mode',
+      }),
+    );
+    return { changed: true, events };
+  }
+
+  resetPostponeBudget(nowMs: number): EngineResult {
+    this.resetDailyBudgetIfNeeded(nowMs);
+    this.state.remainingPostponesToday = this.settings.dailyPostponeBudget;
+    return {
+      changed: true,
+      events: [
+        createEvent('settings-updated', nowMs, 'Postpone budget reset from test mode', {
+          remainingPostpones: this.state.remainingPostponesToday,
+          source: 'test-mode',
+        }),
+      ],
+    };
+  }
+
   private resetDailyBudgetIfNeeded(nowMs: number): void {
     const nextDayKey = getLocalDayKey(nowMs);
     if (nextDayKey === this.state.todayKey) {

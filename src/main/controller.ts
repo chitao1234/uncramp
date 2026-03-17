@@ -23,6 +23,7 @@ interface ControllerOptions {
   getUserActive: () => boolean;
   onRuntimeState: (runtime: RuntimeState) => void;
   now?: () => number;
+  testModeEnabled?: boolean;
 }
 
 export class ProtectionController {
@@ -67,6 +68,7 @@ export class ProtectionController {
       packaged: app.isPackaged,
       autostartSupported: process.platform === 'linux' || process.platform === 'win32',
       allMonitorBlockersSupported: true,
+      testModeEnabled: this.options.testModeEnabled ?? false,
     };
   }
 
@@ -183,6 +185,43 @@ export class ProtectionController {
     }
 
     return { ok: true, value: true };
+  }
+
+  forceBreak(kind: 'short' | 'long'): ActionResult<RuntimeState> {
+    if (!this.options.testModeEnabled) {
+      return { ok: false, error: 'Test mode is not enabled.' };
+    }
+
+    const nowMs = this.now();
+    const result = this.engine.forceBreak(nowMs, kind);
+    this.commit(result.events);
+    return { ok: true, value: this.engine.getSnapshot(nowMs) };
+  }
+
+  endBreakNow(): ActionResult<RuntimeState> {
+    if (!this.options.testModeEnabled) {
+      return { ok: false, error: 'Test mode is not enabled.' };
+    }
+
+    const nowMs = this.now();
+    const result = this.engine.endBreakNow(nowMs);
+    if (!result.changed) {
+      return { ok: false, error: 'No active break to end.' };
+    }
+
+    this.commit(result.events);
+    return { ok: true, value: this.engine.getSnapshot(nowMs) };
+  }
+
+  resetPostponeBudget(): ActionResult<RuntimeState> {
+    if (!this.options.testModeEnabled) {
+      return { ok: false, error: 'Test mode is not enabled.' };
+    }
+
+    const nowMs = this.now();
+    const result = this.engine.resetPostponeBudget(nowMs);
+    this.commit(result.events);
+    return { ok: true, value: this.engine.getSnapshot(nowMs) };
   }
 
   private tick(): void {

@@ -96,4 +96,71 @@ describe('ProtectionController', () => {
       'emergency-unlock',
     ]);
   });
+
+  it('blocks test actions unless test mode is enabled', () => {
+    const now = Date.parse('2026-03-17T10:00:00');
+    const store = new FakeStore();
+    const controller = new ProtectionController(
+      store as never,
+      DEFAULT_STORED_SETTINGS,
+      {
+        getUserActive: () => false,
+        onRuntimeState: () => undefined,
+        now: () => now,
+      },
+    );
+
+    expect(controller.forceBreak('short').ok).toBe(false);
+    expect(controller.endBreakNow().ok).toBe(false);
+    expect(controller.resetPostponeBudget().ok).toBe(false);
+  });
+
+  it('forces and ends a break in test mode', () => {
+    const now = Date.parse('2026-03-17T10:00:00');
+    const store = new FakeStore();
+    const controller = new ProtectionController(
+      store as never,
+      DEFAULT_STORED_SETTINGS,
+      {
+        getUserActive: () => false,
+        onRuntimeState: () => undefined,
+        now: () => now,
+        testModeEnabled: true,
+      },
+    );
+
+    const forced = controller.forceBreak('long');
+    expect(forced.ok).toBe(true);
+    expect(forced.ok && forced.value.mode).toBe('break');
+    expect(forced.ok && forced.value.currentBreakKind).toBe('long');
+
+    const ended = controller.endBreakNow();
+    expect(ended.ok).toBe(true);
+    expect(ended.ok && ended.value.mode).toBe('working');
+  });
+
+  it('resets the postpone budget in test mode', () => {
+    const now = Date.parse('2026-03-17T10:00:00');
+    const initialState: PersistedState = {
+      ...createDefaultPersistedState(now, DEFAULT_STORED_SETTINGS),
+      remainingPostponesToday: 0,
+    };
+    const store = new FakeStore(initialState);
+    const controller = new ProtectionController(
+      store as never,
+      DEFAULT_STORED_SETTINGS,
+      {
+        getUserActive: () => false,
+        onRuntimeState: () => undefined,
+        now: () => now,
+        testModeEnabled: true,
+      },
+    );
+
+    const result = controller.resetPostponeBudget();
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.value.remainingPostponesToday).toBe(
+      DEFAULT_STORED_SETTINGS.dailyPostponeBudget,
+    );
+  });
 });
