@@ -27,16 +27,12 @@ if (squirrelStartup) {
 const RUNTIME_CHANNEL = 'runtime:changed';
 const TEST_MODE_ENABLED =
   process.argv.includes('--test-mode') || process.env.UNCRAMP_TEST_MODE === '1';
-const TRAY_ICON_SVG = `
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#102030"/>
-  <path d="M18 18h10v18c0 5 3 8 8 8s8-3 8-8V18h10v18c0 11-9 20-18 20s-18-9-18-20V18z" fill="#d9ecff"/>
-</svg>
-`;
+const TRAY_ICON_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAiklEQVR42u3ZQQ3AIBBFQSQgoRLw7wQP9UAtNATIkp3Du5Iwx/2lPm1krgAAAAAAAAAAAAAAAAAAAAAAAACYrL/jV6feAQAAAAAAAAAAAAAAAAAAAAAAABAFYFUhb4IAAAAAkBrgFELoZSg9wG6Ea7bBGz5vHAUAAAAAAAAAAAAAAAAAAAAAAMjYB+DztJobGVVKAAAAAElFTkSuQmCC';
 
-const trayIcon = nativeImage.createFromDataURL(
-  `data:image/svg+xml;base64,${Buffer.from(TRAY_ICON_SVG).toString('base64')}`,
-);
+const trayIcon = nativeImage
+  .createFromDataURL(`data:image/png;base64,${TRAY_ICON_PNG_BASE64}`)
+  .resize({ width: 24, height: 24, quality: 'best' });
 
 let tray: Tray | null = null;
 let dashboardWindow: BrowserWindow | null = null;
@@ -391,9 +387,23 @@ const registerIpc = (): void => {
 };
 
 const createTray = (): void => {
+  if (process.platform === 'linux') {
+    console.info('[uncramp] creating Linux tray icon', {
+      empty: trayIcon.isEmpty(),
+      size: trayIcon.getSize(),
+      sessionType: process.env.XDG_SESSION_TYPE ?? null,
+      desktopSession: process.env.DESKTOP_SESSION ?? null,
+      xdgCurrentDesktop: process.env.XDG_CURRENT_DESKTOP ?? null,
+    });
+  }
+
   tray = new Tray(trayIcon);
+  tray.setImage(trayIcon);
   tray.setContextMenu(buildMenu());
   tray.setToolTip('uncramp');
+  if (process.platform === 'linux') {
+    console.info('[uncramp] tray object created');
+  }
   tray.on('click', () => {
     showDashboard();
   });
