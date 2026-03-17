@@ -354,6 +354,10 @@ const registerIpc = (): void => {
   ipcMain.handle('onboarding:complete', (_event, input) =>
     controller?.completeOnboarding(input),
   );
+  ipcMain.handle('protection:changePin', (_event, currentPin: string, nextPin: string) =>
+    controller?.changePin(currentPin, nextPin),
+  );
+  ipcMain.handle('protection:resetPin', () => controller?.resetPin());
   ipcMain.handle('runtime:getSnapshot', () => controller?.getRuntimeSnapshot() ?? null);
   ipcMain.handle('protection:pause', (_event, minutes: number) =>
     controller?.pauseProtection(minutes),

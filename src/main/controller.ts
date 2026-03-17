@@ -89,6 +89,66 @@ export class ProtectionController {
     return valid;
   }
 
+  changePin(currentPin: string, nextPin: string): ActionResult<AppSettings> {
+    const settings = this.engine.getSettings();
+    if (!settings.overridePinHash) {
+      return { ok: false, error: 'No override PIN is configured.' };
+    }
+
+    if (!this.verifyPin(currentPin)) {
+      return { ok: false, error: 'Current PIN is invalid.' };
+    }
+
+    if (nextPin.trim().length < 4) {
+      return { ok: false, error: 'PIN must be at least 4 characters.' };
+    }
+
+    const nextSettings = {
+      ...settings,
+      overridePinHash: hashPin(nextPin),
+    };
+
+    const result = this.engine.replaceSettings(nextSettings, this.now());
+    this.store.saveSettings(nextSettings);
+    this.commit(result.events);
+    this.store.appendEvents([
+      {
+        id: `${this.now()}-pin-change`,
+        type: 'settings-updated',
+        atIso: new Date(this.now()).toISOString(),
+        summary: 'Override PIN changed',
+      },
+    ]);
+
+    return { ok: true, value: toAppSettings(nextSettings) };
+  }
+
+  resetPin(): ActionResult<AppSettings> {
+    const settings = this.engine.getSettings();
+    if (!settings.overridePinHash) {
+      return { ok: false, error: 'No override PIN is configured.' };
+    }
+
+    const nextSettings = {
+      ...settings,
+      overridePinHash: null,
+    };
+
+    const result = this.engine.replaceSettings(nextSettings, this.now());
+    this.store.saveSettings(nextSettings);
+    this.commit(result.events);
+    this.store.appendEvents([
+      {
+        id: `${this.now()}-pin-reset`,
+        type: 'settings-updated',
+        atIso: new Date(this.now()).toISOString(),
+        summary: 'Override PIN reset',
+      },
+    ]);
+
+    return { ok: true, value: toAppSettings(nextSettings) };
+  }
+
   completeOnboarding(input: OnboardingInput): ActionResult<AppSettings> {
     if (input.pin.trim().length < 4) {
       return { ok: false, error: 'PIN must be at least 4 characters.' };

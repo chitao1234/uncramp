@@ -6,6 +6,9 @@ const api: UncrampApi = {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (input) => ipcRenderer.invoke('settings:update', input),
   completeOnboarding: (input) => ipcRenderer.invoke('onboarding:complete', input),
+  changePin: (currentPin, nextPin) =>
+    ipcRenderer.invoke('protection:changePin', currentPin, nextPin),
+  resetPin: () => ipcRenderer.invoke('protection:resetPin'),
   getRuntimeSnapshot: () => ipcRenderer.invoke('runtime:getSnapshot'),
   subscribeRuntime: (listener) => {
     const wrapped = (_event: Electron.IpcRendererEvent, runtime: RuntimeState) => {

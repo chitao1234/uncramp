@@ -312,6 +312,10 @@ const DashboardScreen = () => {
   const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
   const [status, setStatus] = useState<StatusNotice | null>(null);
   const [quitPin, setQuitPin] = useState('');
+  const [currentPinInput, setCurrentPinInput] = useState('');
+  const [nextPinInput, setNextPinInput] = useState('');
+  const [confirmNextPinInput, setConfirmNextPinInput] = useState('');
+  const [resetConfirmInput, setResetConfirmInput] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -393,6 +397,67 @@ const DashboardScreen = () => {
     setSettings(result.value);
     setDraft(result.value);
     setStatus({ message: 'Settings saved.', tone: 'info' });
+  };
+
+  const changePin = async (): Promise<void> => {
+    if (!settings.hasOverridePin) {
+      setStatus({ message: 'No override PIN is configured.', tone: 'error' });
+      return;
+    }
+
+    if (nextPinInput !== confirmNextPinInput) {
+      setStatus({ message: 'New PIN values must match.', tone: 'error' });
+      return;
+    }
+
+    if (nextPinInput.trim().length < 4) {
+      setStatus({ message: 'PIN must be at least 4 characters.', tone: 'error' });
+      return;
+    }
+
+    const result = await window.uncramp.changePin(currentPinInput, nextPinInput);
+    if (!result.ok) {
+      setStatus({ message: result.error, tone: 'error' });
+      return;
+    }
+
+    const nextHistory = await window.uncramp.getHistoryToday();
+    setSettings(result.value);
+    setDraft(result.value);
+    setHistory(nextHistory);
+    setCurrentPinInput('');
+    setNextPinInput('');
+    setConfirmNextPinInput('');
+    setStatus({ message: 'Override PIN changed.', tone: 'info' });
+  };
+
+  const resetPin = async (): Promise<void> => {
+    if (!settings.hasOverridePin) {
+      setStatus({ message: 'No override PIN is configured.', tone: 'error' });
+      return;
+    }
+
+    if (resetConfirmInput.trim().toUpperCase() !== 'FORGOT') {
+      setStatus({ message: 'Type FORGOT to confirm forgot-PIN reset.', tone: 'error' });
+      return;
+    }
+
+    const result = await window.uncramp.resetPin();
+    if (!result.ok) {
+      setStatus({ message: result.error, tone: 'error' });
+      return;
+    }
+
+    const [nextRuntime, nextHistory] = await Promise.all([
+      window.uncramp.getRuntimeSnapshot(),
+      window.uncramp.getHistoryToday(),
+    ]);
+    setSettings(result.value);
+    setDraft(result.value);
+    setRuntime(nextRuntime);
+    setHistory(nextHistory);
+    setResetConfirmInput('');
+    setStatus({ message: 'Override PIN reset from forgot-PIN flow. Setup requires a new PIN.', tone: 'info' });
   };
 
   const runTestAction = async (
@@ -712,6 +777,84 @@ const DashboardScreen = () => {
             {runtime.blockerVisible
               ? 'Quit is locked while a break blocker is active.'
               : 'Quit prompt is protected because the current schedule is active.'}
+          </p>
+        </SectionFrame>
+
+        <SectionFrame
+          title="PIN Management"
+          description="Change the current override PIN or run forgot-PIN reset and return to setup."
+        >
+          <div className="sunken-panel live-readout">
+            <span className="panel-tag">PIN Status</span>
+            <strong>{settings.hasOverridePin ? 'Configured' : 'Not configured'}</strong>
+            <span>
+              {settings.hasOverridePin
+                ? 'Required for emergency unlock and protected quit.'
+                : 'Complete setup to configure a new override PIN.'}
+            </span>
+          </div>
+          <div className="field-grid dense-grid">
+            <label>
+              <span>Current PIN</span>
+              <input
+                type="password"
+                value={currentPinInput}
+                onChange={(event) => setCurrentPinInput(event.target.value)}
+                placeholder="Required to change"
+              />
+            </label>
+            <label>
+              <span>New PIN</span>
+              <input
+                type="password"
+                value={nextPinInput}
+                onChange={(event) => setNextPinInput(event.target.value)}
+                placeholder="Minimum length: 4"
+              />
+            </label>
+            <label>
+              <span>Confirm New PIN</span>
+              <input
+                type="password"
+                value={confirmNextPinInput}
+                onChange={(event) => setConfirmNextPinInput(event.target.value)}
+                placeholder="Repeat new PIN"
+              />
+            </label>
+          </div>
+          <div className="button-row">
+            <button
+              className="primary-button"
+              disabled={!settings.hasOverridePin}
+              onClick={() => void changePin()}
+              type="button"
+            >
+              Change PIN
+            </button>
+          </div>
+          <div className="field-grid dense-grid">
+            <label>
+              <span>Confirmation</span>
+              <input
+                type="text"
+                value={resetConfirmInput}
+                onChange={(event) => setResetConfirmInput(event.target.value)}
+                placeholder="Type FORGOT"
+              />
+            </label>
+          </div>
+          <div className="button-row">
+            <button
+              className="danger-button"
+              disabled={!settings.hasOverridePin}
+              onClick={() => void resetPin()}
+              type="button"
+            >
+              Reset PIN
+            </button>
+          </div>
+          <p className="section-note">
+            Forgot-PIN reset clears the stored PIN and returns the app to onboarding so a new PIN can be set.
           </p>
         </SectionFrame>
 

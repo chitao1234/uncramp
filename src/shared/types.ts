@@ -136,6 +136,8 @@ export interface UncrampApi {
   getSettings: () => Promise<AppSettings>;
   updateSettings: (input: AppSettingsUpdate) => Promise<ActionResult<AppSettings>>;
   completeOnboarding: (input: OnboardingInput) => Promise<ActionResult<AppSettings>>;
+  changePin: (currentPin: string, nextPin: string) => Promise<ActionResult<AppSettings>>;
+  resetPin: () => Promise<ActionResult<AppSettings>>;
   getRuntimeSnapshot: () => Promise<RuntimeState>;
   subscribeRuntime: (listener: (snapshot: RuntimeState) => void) => () => void;
   pauseProtection: (minutes: number) => Promise<ActionResult<RuntimeState>>;

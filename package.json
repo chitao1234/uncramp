@@ -1,7 +1,7 @@
 {
   "name": "uncramp",
   "productName": "uncramp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Cross-platform break enforcement app with short and long break cycles",
   "main": ".webpack/main",
   "private": true,

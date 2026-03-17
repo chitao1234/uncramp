@@ -64,6 +64,76 @@ describe('ProtectionController', () => {
     expect(controller.requestQuit('2468').ok).toBe(true);
   });
 
+  it('changes the override PIN when the current PIN is valid', () => {
+    const now = Date.parse('2026-03-17T10:00:00');
+    const store = new FakeStore();
+    const controller = new ProtectionController(
+      store as never,
+      {
+        ...DEFAULT_STORED_SETTINGS,
+        overridePinHash: hashPin('2468'),
+      },
+      {
+        getUserActive: () => true,
+        onRuntimeState: () => undefined,
+        now: () => now,
+      },
+    );
+
+    const result = controller.changePin('2468', '1357');
+
+    expect(result.ok).toBe(true);
+    expect(controller.requestQuit('2468').ok).toBe(false);
+    expect(controller.requestQuit('1357').ok).toBe(true);
+    expect(store.savedSettings?.overridePinHash).not.toBeNull();
+  });
+
+  it('rejects override PIN change when the current PIN is invalid', () => {
+    const now = Date.parse('2026-03-17T10:00:00');
+    const store = new FakeStore();
+    const controller = new ProtectionController(
+      store as never,
+      {
+        ...DEFAULT_STORED_SETTINGS,
+        overridePinHash: hashPin('2468'),
+      },
+      {
+        getUserActive: () => true,
+        onRuntimeState: () => undefined,
+        now: () => now,
+      },
+    );
+
+    const result = controller.changePin('bad-pin', '1357');
+
+    expect(result.ok).toBe(false);
+    expect(controller.requestQuit('2468').ok).toBe(true);
+  });
+
+  it('resets the override PIN without current PIN and requires onboarding again', () => {
+    const now = Date.parse('2026-03-17T10:00:00');
+    const store = new FakeStore();
+    const controller = new ProtectionController(
+      store as never,
+      {
+        ...DEFAULT_STORED_SETTINGS,
+        overridePinHash: hashPin('2468'),
+      },
+      {
+        getUserActive: () => true,
+        onRuntimeState: () => undefined,
+        now: () => now,
+      },
+    );
+
+    const result = controller.resetPin();
+
+    expect(result.ok).toBe(true);
+    expect(controller.getRuntimeSnapshot().onboardingComplete).toBe(false);
+    expect(controller.requestQuit().ok).toBe(true);
+    expect(store.savedSettings?.overridePinHash).toBeNull();
+  });
+
   it('logs both PIN verification and emergency unlock events', () => {
     const now = Date.parse('2026-03-17T10:00:00');
     const initialState: PersistedState = {
