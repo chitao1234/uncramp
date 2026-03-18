@@ -43,21 +43,75 @@ class FakeStore {
 }
 
 const solvePrompt = (prompt: string): string => {
-  const matched = prompt.match(/(-?\d+)\s*([+\-*])\s*(-?\d+)/);
-  if (!matched) {
-    throw new Error(`Unexpected prompt format: ${prompt}`);
+  const chained = prompt.match(/^Solve\s+(-?\d+)\s*([+*/-])\s*(-?\d+)\s*([+-])\s*(-?\d+)$/);
+  if (chained) {
+    const left = Number(chained[1]);
+    const firstOp = chained[2];
+    const middle = Number(chained[3]);
+    const secondOp = chained[4];
+    const right = Number(chained[5]);
+    const firstValue =
+      firstOp === '+'
+        ? left + middle
+        : firstOp === '-'
+          ? left - middle
+          : firstOp === '*'
+            ? left * middle
+            : left / middle;
+    return String(secondOp === '+' ? firstValue + right : firstValue - right);
   }
 
-  const left = Number(matched[1]);
-  const operator = matched[2];
-  const right = Number(matched[3]);
-  const answer =
-    operator === '+'
-      ? left + right
-      : operator === '-'
-        ? left - right
-        : left * right;
-  return String(answer);
+  const plain = prompt.match(/^Solve\s+(-?\d+)\s*([+*/-])\s*(-?\d+)$/);
+  if (plain) {
+    const left = Number(plain[1]);
+    const right = Number(plain[3]);
+    const operator = plain[2];
+    if (operator === '+') {
+      return String(left + right);
+    }
+    if (operator === '-') {
+      return String(left - right);
+    }
+    if (operator === '*') {
+      return String(left * right);
+    }
+    return String(left / right);
+  }
+
+  const bracketMultiply = prompt.match(/^Solve\s+\((-?\d+)\s*([+-])\s*(-?\d+)\)\s*\*\s*(-?\d+)$/);
+  if (bracketMultiply) {
+    const left = Number(bracketMultiply[1]);
+    const right = Number(bracketMultiply[3]);
+    const op = bracketMultiply[2];
+    const multiplier = Number(bracketMultiply[4]);
+    const groupValue = op === '+' ? left + right : left - right;
+    return String(groupValue * multiplier);
+  }
+
+  const mulMinusMul = prompt.match(
+    /^Solve\s+\((-?\d+)\s*\+\s*(-?\d+)\)\s*\*\s*(-?\d+)\s*-\s*(-?\d+)\s*\*\s*(-?\d+)$/,
+  );
+  if (mulMinusMul) {
+    const first = Number(mulMinusMul[1]);
+    const second = Number(mulMinusMul[2]);
+    const leftMultiplier = Number(mulMinusMul[3]);
+    const right = Number(mulMinusMul[4]);
+    const rightMultiplier = Number(mulMinusMul[5]);
+    return String(((first + second) * leftMultiplier) - (right * rightMultiplier));
+  }
+
+  const divideBracket = prompt.match(
+    /^Solve\s+\((-?\d+)\s*\*\s*(-?\d+)\s*\+\s*(-?\d+)\)\s*\/\s*(-?\d+)$/,
+  );
+  if (divideBracket) {
+    const left = Number(divideBracket[1]);
+    const multiplier = Number(divideBracket[2]);
+    const addend = Number(divideBracket[3]);
+    const divisor = Number(divideBracket[4]);
+    return String(((left * multiplier) + addend) / divisor);
+  }
+
+  throw new Error(`Unexpected prompt format: ${prompt}`);
 };
 
 describe('ProtectionController', () => {
@@ -277,6 +331,41 @@ describe('ProtectionController', () => {
       'math-verified',
       'emergency-unlock',
     ]);
+  });
+
+  it('supports easy, normal, hard, and expert math challenge levels', () => {
+    const levels = ['easy', 'normal', 'hard', 'expert'] as const;
+    for (const level of levels) {
+      const now = Date.parse('2026-03-17T10:00:00');
+      const store = new FakeStore();
+      const controller = new ProtectionController(
+        store as never,
+        {
+          ...DEFAULT_STORED_SETTINGS,
+          violationMode: 'math',
+          mathChallengeDifficulty: level,
+          overridePinHash: hashPin('2468'),
+        },
+        {
+          getUserActive: () => true,
+          onRuntimeState: () => undefined,
+          now: () => now,
+        },
+      );
+
+      const challenge = controller.getViolationChallenge();
+      expect(challenge.ok).toBe(true);
+      if (!challenge.ok) {
+        throw new Error(challenge.error);
+      }
+
+      const solved = controller.requestQuit({
+        challengeId: challenge.value.id,
+        answer: solvePrompt(challenge.value.prompt),
+      });
+
+      expect(solved.ok).toBe(true);
+    }
   });
 
   it('blocks test actions unless test mode is enabled', () => {

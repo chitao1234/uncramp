@@ -13,6 +13,7 @@ export type BreakKind = 'short' | 'long';
 export type AppMode = 'working' | 'break' | 'paused' | 'outside_hours';
 export type MonitorCoverage = 'all' | 'primary';
 export type ViolationMode = 'pin' | 'math';
+export type MathChallengeDifficulty = 'easy' | 'normal' | 'hard' | 'expert';
 
 export interface ViolationMathChallenge {
   id: string;
@@ -46,6 +47,7 @@ export interface StoredSettings {
   autostartEnabled: boolean;
   monitorCoverage: MonitorCoverage;
   violationMode: ViolationMode;
+  mathChallengeDifficulty: MathChallengeDifficulty;
   workSchedule: WeeklySchedule;
   overridePinHash: string | null;
 }
@@ -61,6 +63,7 @@ export interface AppSettings {
   autostartEnabled: boolean;
   monitorCoverage: MonitorCoverage;
   violationMode: ViolationMode;
+  mathChallengeDifficulty: MathChallengeDifficulty;
   workSchedule: WeeklySchedule;
   hasOverridePin: boolean;
 }
@@ -76,6 +79,7 @@ export interface AppSettingsUpdate {
   autostartEnabled?: boolean;
   monitorCoverage?: MonitorCoverage;
   violationMode?: ViolationMode;
+  mathChallengeDifficulty?: MathChallengeDifficulty;
   workSchedule?: Partial<Record<DayKey, Partial<DailySchedule>>>;
 }
 

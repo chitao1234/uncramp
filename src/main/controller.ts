@@ -358,27 +358,117 @@ export class ProtectionController {
     answer: number;
     expiresAtMs: number;
   } {
+    const settings = this.engine.getSettings();
+    const { prompt, answer } = this.buildMathExpression(settings.mathChallengeDifficulty);
+    const id = `${nowMs}-${Math.random().toString(36).slice(2, 10)}`;
+
+    return {
+      id,
+      prompt,
+      answer,
+      expiresAtMs: nowMs + this.challengeTtlMs,
+    };
+  }
+
+  private buildMathExpression(
+    difficulty: 'easy' | 'normal' | 'hard' | 'expert',
+  ): { prompt: string; answer: number } {
+    if (difficulty === 'easy') {
+      const operators = ['+', '-'] as const;
+      const operator = operators[this.randomInt(0, operators.length - 1)];
+      let left = this.randomInt(3, 20);
+      let right = this.randomInt(2, 18);
+      if (operator === '-' && right > left) {
+        [left, right] = [right, left];
+      }
+
+      return {
+        prompt: `Solve ${left} ${operator} ${right}`,
+        answer: operator === '+' ? left + right : left - right,
+      };
+    }
+
+    if (difficulty === 'hard') {
+      const template = this.randomInt(0, 2);
+      if (template === 0) {
+        const left = this.randomInt(8, 26);
+        const right = this.randomInt(4, 18);
+        const multiplier = this.randomInt(2, 9);
+        return {
+          prompt: `Solve (${left} + ${right}) * ${multiplier}`,
+          answer: (left + right) * multiplier,
+        };
+      }
+
+      if (template === 1) {
+        const left = this.randomInt(7, 22);
+        const right = this.randomInt(3, 11);
+        const subtract = this.randomInt(8, 28);
+        return {
+          prompt: `Solve ${left} * ${right} - ${subtract}`,
+          answer: (left * right) - subtract,
+        };
+      }
+
+      const left = this.randomInt(18, 48);
+      const right = this.randomInt(3, 14);
+      const multiplier = this.randomInt(2, 8);
+      return {
+        prompt: `Solve (${left} - ${right}) * ${multiplier}`,
+        answer: (left - right) * multiplier,
+      };
+    }
+
+    if (difficulty === 'expert') {
+      const template = this.randomInt(0, 2);
+      if (template === 0) {
+        const base = this.randomInt(9, 24);
+        const divisor = this.randomInt(3, 12);
+        const offsetMultiplier = this.randomInt(2, 9);
+        const offset = divisor * offsetMultiplier;
+        return {
+          prompt: `Solve (${base} * ${divisor} + ${offset}) / ${divisor}`,
+          answer: base + offsetMultiplier,
+        };
+      }
+
+      if (template === 1) {
+        const first = this.randomInt(6, 15);
+        const second = this.randomInt(5, 14);
+        const leftMultiplier = this.randomInt(3, 9);
+        const right = this.randomInt(2, 11);
+        return {
+          prompt: `Solve (${first} + ${second}) * ${leftMultiplier} - ${right} * ${leftMultiplier}`,
+          answer: (first + second - right) * leftMultiplier,
+        };
+      }
+
+      const final = this.randomInt(14, 42);
+      const offset = this.randomInt(4, 13);
+      const divisor = this.randomInt(2, 8);
+      const dividend = (final + offset) * divisor;
+      return {
+        prompt: `Solve ${dividend} / ${divisor} - ${offset}`,
+        answer: final,
+      };
+    }
+
     const operators = ['+', '-', '*'] as const;
-    const operator = operators[Math.floor(Math.random() * operators.length)];
+    const operator = operators[this.randomInt(0, operators.length - 1)];
     let left = this.randomInt(6, 30);
     let right = this.randomInt(2, 14);
     if (operator === '-' && right > left) {
       [left, right] = [right, left];
     }
 
-    const answer =
-      operator === '+'
-        ? left + right
-        : operator === '-'
-          ? left - right
-          : left * right;
-    const id = `${nowMs}-${Math.random().toString(36).slice(2, 10)}`;
-
     return {
-      id,
       prompt: `Solve ${left} ${operator} ${right}`,
-      answer,
-      expiresAtMs: nowMs + this.challengeTtlMs,
+      answer:
+        operator === '+'
+          ? left + right
+          : operator === '-'
+            ? left - right
+            : left * right,
     };
   }
 

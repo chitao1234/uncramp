@@ -69,6 +69,19 @@ const pausePresetLabel = (minutes: number): string => {
 const violationModeLabel = (mode: AppSettings['violationMode']): string =>
   mode === 'math' ? 'Math challenge' : 'PIN';
 
+const mathDifficultyLabel = (difficulty: AppSettings['mathChallengeDifficulty']): string => {
+  if (difficulty === 'easy') {
+    return 'Easy';
+  }
+  if (difficulty === 'hard') {
+    return 'Hard';
+  }
+  if (difficulty === 'expert') {
+    return 'Expert';
+  }
+  return 'Normal';
+};
+
 const modeLabel = (runtime: RuntimeState | null): string => {
   if (!runtime) {
     return 'Loading';
@@ -428,6 +441,7 @@ const DashboardScreen = () => {
       autostartEnabled: draft.autostartEnabled,
       monitorCoverage: draft.monitorCoverage,
       violationMode: draft.violationMode,
+      mathChallengeDifficulty: draft.mathChallengeDifficulty,
       workSchedule: draft.workSchedule,
     };
 
@@ -642,6 +656,10 @@ const DashboardScreen = () => {
               <dt>Violation Check</dt>
               <dd>{violationModeLabel(draft.violationMode)}</dd>
             </div>
+            <div>
+              <dt>Math Level</dt>
+              <dd>{mathDifficultyLabel(draft.mathChallengeDifficulty)}</dd>
+            </div>
           </dl>
         </SectionFrame>
 
@@ -778,6 +796,24 @@ const DashboardScreen = () => {
                 <option value="math">Math challenge</option>
               </select>
             </label>
+            <label>
+              <span>Math level</span>
+              <select
+                value={draft.mathChallengeDifficulty}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    mathChallengeDifficulty:
+                      event.target.value as AppSettings['mathChallengeDifficulty'],
+                  })
+                }
+              >
+                <option value="easy">Easy (single-step)</option>
+                <option value="normal">Normal (mixed operators)</option>
+                <option value="hard">Hard (multi-step)</option>
+                <option value="expert">Expert (nested expressions)</option>
+              </select>
+            </label>
           </div>
           <div className="subsection-row">
             <label className="checkbox-line option-line">
@@ -838,6 +874,7 @@ const DashboardScreen = () => {
                     ? `Expires ${new Date(quitChallenge.expiresAtIso).toLocaleTimeString()}`
                     : 'Request a new challenge to continue.'}
                 </span>
+                <span>Level: {mathDifficultyLabel(draft.mathChallengeDifficulty)}</span>
               </div>
               <label>
                 <span>Math answer</span>
@@ -1182,6 +1219,7 @@ const QuitPromptScreen = () => {
                     ? `Expires ${new Date(challenge.expiresAtIso).toLocaleTimeString()}`
                     : 'Request a challenge to continue.'}
                 </span>
+                <span>Level: {mathDifficultyLabel(settings.mathChallengeDifficulty)}</span>
               </div>
               <label>
                 <span>Answer</span>
@@ -1418,6 +1456,7 @@ const OverlayScreen = ({ primary }: { primary: boolean }) => {
                         ? `Expires ${new Date(challenge.expiresAtIso).toLocaleTimeString()}`
                         : 'Request a challenge to continue.'}
                     </span>
+                    <span>Level: {mathDifficultyLabel(settings.mathChallengeDifficulty)}</span>
                   </div>
                   <label>
                     <span>Answer</span>

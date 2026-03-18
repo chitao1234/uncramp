@@ -44,6 +44,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   autostartEnabled: true,
   monitorCoverage: 'all',
   violationMode: 'pin',
+  mathChallengeDifficulty: 'normal',
   workSchedule: DEFAULT_WORK_SCHEDULE,
   overridePinHash: null,
 };
@@ -143,6 +144,12 @@ export const normalizeStoredSettings = (
     input?.monitorCoverage === 'primary' ? 'primary' : 'all',
   violationMode:
     input?.violationMode === 'math' ? 'math' : 'pin',
+  mathChallengeDifficulty:
+    input?.mathChallengeDifficulty === 'easy' ||
+    input?.mathChallengeDifficulty === 'hard' ||
+    input?.mathChallengeDifficulty === 'expert'
+      ? input.mathChallengeDifficulty
+      : 'normal',
   workSchedule: normalizeSchedule(input?.workSchedule),
   overridePinHash: input?.overridePinHash ?? DEFAULT_STORED_SETTINGS.overridePinHash,
 });
@@ -179,6 +186,7 @@ export const toAppSettings = (settings: StoredSettings): AppSettings => ({
   autostartEnabled: settings.autostartEnabled,
   monitorCoverage: settings.monitorCoverage,
   violationMode: settings.violationMode,
+  mathChallengeDifficulty: settings.mathChallengeDifficulty,
   workSchedule: normalizeSchedule(settings.workSchedule),
   hasOverridePin: Boolean(settings.overridePinHash),
 });
