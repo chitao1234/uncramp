@@ -24,6 +24,11 @@ if (squirrelStartup) {
   app.quit();
 }
 
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+}
+
 const RUNTIME_CHANNEL = 'runtime:changed';
 const TEST_MODE_ENABLED =
   process.argv.includes('--test-mode') || process.env.UNCRAMP_TEST_MODE === '1';
@@ -433,6 +438,10 @@ app.on('activate', () => {
   showDashboard();
 });
 
+app.on('second-instance', () => {
+  showDashboard();
+});
+
 const bootstrap = async (): Promise<void> => {
   const store = new AppStore();
   const settings = store.loadSettings();
@@ -478,4 +487,6 @@ const bootstrap = async (): Promise<void> => {
   }
 };
 
-void app.whenReady().then(bootstrap);
+if (hasSingleInstanceLock) {
+  void app.whenReady().then(bootstrap);
+}

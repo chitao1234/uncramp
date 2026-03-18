@@ -302,10 +302,12 @@ describe('ProtectionController', () => {
       throw new Error(wrongChallenge.error);
     }
 
+    const wrongAnswer = String(Number(solvePrompt(wrongChallenge.value.prompt)) + 1);
+
     const rejected = controller.emergencyUnlock(
       {
         challengeId: wrongChallenge.value.id,
-        answer: '0',
+        answer: wrongAnswer,
       },
       'Urgent deploy',
     );
