@@ -51,6 +51,7 @@ const shouldStartHidden = (): boolean => process.argv.includes('--hidden');
 
 const buildMenu = (): Menu => {
   const runtime = latestRuntime;
+  const pauseChoices = [15, 30, 60, 120];
 
   return Menu.buildFromTemplate([
     {
@@ -60,11 +61,14 @@ const buildMenu = (): Menu => {
       },
     },
     {
-      label: runtime?.mode === 'paused' ? 'Pause Active' : 'Pause 1 Hour',
+      label: runtime?.mode === 'paused' ? 'Extend Pause' : 'Pause',
       enabled: runtime?.mode !== 'break',
-      click: () => {
-        controller?.pauseProtection(60);
-      },
+      submenu: pauseChoices.map((minutes) => ({
+        label: minutes < 60 ? `${minutes} Minutes` : `${minutes / 60} Hour${minutes === 60 ? '' : 's'}`,
+        click: () => {
+          controller?.pauseProtection(minutes);
+        },
+      })),
     },
     {
       label: 'Resume',

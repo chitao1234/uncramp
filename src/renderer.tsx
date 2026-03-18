@@ -51,6 +51,20 @@ const formatDuration = (seconds: number): string => {
   return `${minutes}m ${String(remainingSeconds).padStart(2, '0')}s`;
 };
 
+const PAUSE_PRESETS_MINUTES = [15, 30, 60, 120] as const;
+
+const pausePresetLabel = (minutes: number): string => {
+  if (minutes < 60) {
+    return `${minutes} Min`;
+  }
+
+  if (minutes === 60) {
+    return '1 Hour';
+  }
+
+  return `${Math.floor(minutes / 60)} Hours`;
+};
+
 const modeLabel = (runtime: RuntimeState | null): string => {
   if (!runtime) {
     return 'Loading';
@@ -479,6 +493,16 @@ const DashboardScreen = () => {
     setStatus({ message: successMessage, tone: 'info' });
   };
 
+  const startPause = async (minutes: number): Promise<void> => {
+    const result = await window.uncramp.pauseProtection(minutes);
+    if (!result.ok) {
+      setStatus({ message: result.error, tone: 'error' });
+      return;
+    }
+
+    setStatus({ message: `Protection paused for ${pausePresetLabel(minutes)}.`, tone: 'info' });
+  };
+
   const statusDetail = `System ${new Date(runtime.currentTimeIso).toLocaleTimeString()} | ${
     capabilities.platform
   }`;
@@ -550,13 +574,16 @@ const DashboardScreen = () => {
           description="Use these controls for temporary pauses and runtime inspection."
         >
           <div className="button-row">
-            <button
-              className="primary-button"
-              onClick={() => void window.uncramp.pauseProtection(60)}
-              type="button"
-            >
-              Pause 1 Hour
-            </button>
+            {PAUSE_PRESETS_MINUTES.map((minutes) => (
+              <button
+                className="primary-button"
+                key={minutes}
+                onClick={() => void startPause(minutes)}
+                type="button"
+              >
+                Pause {pausePresetLabel(minutes)}
+              </button>
+            ))}
             <button
               className="secondary-button"
               onClick={() => void window.uncramp.resumeProtection()}
