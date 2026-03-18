@@ -11,6 +11,9 @@ import type {
   RuntimeState,
   StoredSettings,
   SystemCapabilities,
+  ViolationMathAnswer,
+  ViolationMathChallenge,
+  ViolationVerificationInput,
 } from '../shared/types';
 import { ProtectionEngine } from './engine';
 import { hashPin, verifyPinHash } from './security';
@@ -32,6 +35,8 @@ export class ProtectionController {
   private readonly options: ControllerOptions;
   private readonly now: () => number;
   private timer: NodeJS.Timeout | null = null;
+  private readonly activeMathChallenges = new Map<string, { answer: number; expiresAtMs: number }>();
+  private readonly challengeTtlMs = 2 * 60 * 1000;
 
   constructor(store: AppStore, settings: StoredSettings, options: ControllerOptions) {
     this.now = options.now ?? Date.now;
@@ -218,8 +223,38 @@ export class ProtectionController {
     return { ok: true, value: this.engine.getSnapshot(nowMs) };
   }
 
-  emergencyUnlock(pin: string, reason: string): ActionResult<RuntimeState> {
-    if (!this.verifyPin(pin)) {
+  getViolationChallenge(): ActionResult<ViolationMathChallenge> {
+    const settings = this.engine.getSettings();
+    if (settings.violationMode !== 'math') {
+      return { ok: false, error: 'Math challenge mode is not active.' };
+    }
+
+    const nowMs = this.now();
+    this.pruneExpiredChallenges(nowMs);
+    const challenge = this.buildMathChallenge(nowMs);
+    this.activeMathChallenges.set(challenge.id, {
+      answer: challenge.answer,
+      expiresAtMs: challenge.expiresAtMs,
+    });
+
+    return {
+      ok: true,
+      value: {
+        id: challenge.id,
+        prompt: challenge.prompt,
+        expiresAtIso: new Date(challenge.expiresAtMs).toISOString(),
+      },
+    };
+  }
+
+  emergencyUnlock(verification: ViolationVerificationInput, reason: string): ActionResult<RuntimeState> {
+    const settings = this.engine.getSettings();
+    if (settings.violationMode === 'math') {
+      const verificationResult = this.verifyMathChallenge(verification);
+      if (!verificationResult.ok) {
+        return { ok: false, error: verificationResult.error };
+      }
+    } else if (typeof verification !== 'string' || !this.verifyPin(verification)) {
       return { ok: false, error: 'Invalid PIN.' };
     }
 
@@ -233,13 +268,25 @@ export class ProtectionController {
     return { ok: true, value: this.engine.getSnapshot(nowMs) };
   }
 
-  requestQuit(pin?: string): ActionResult<boolean> {
+  requestQuit(verification?: ViolationVerificationInput): ActionResult<boolean> {
     const nowMs = this.now();
     const settings = this.engine.getSettings();
     const runtime = this.engine.getSnapshot(nowMs);
 
-    if (runtime.workHoursActiveNow && settings.overridePinHash) {
-      if (!pin || !verifyPinHash(pin, settings.overridePinHash)) {
+    if (!runtime.workHoursActiveNow) {
+      return { ok: true, value: true };
+    }
+
+    if (settings.violationMode === 'math') {
+      const verificationResult = this.verifyMathChallenge(verification);
+      if (!verificationResult.ok) {
+        return { ok: false, error: verificationResult.error };
+      }
+      return { ok: true, value: true };
+    }
+
+    if (settings.overridePinHash) {
+      if (typeof verification !== 'string' || !verifyPinHash(verification, settings.overridePinHash)) {
         return { ok: false, error: 'An override PIN is required during active hours.' };
       }
     }
@@ -303,6 +350,100 @@ export class ProtectionController {
 
   private emitRuntime(): void {
     this.options.onRuntimeState(this.engine.getSnapshot(this.now()));
+  }
+
+  private buildMathChallenge(nowMs: number): {
+    id: string;
+    prompt: string;
+    answer: number;
+    expiresAtMs: number;
+  } {
+    const operators = ['+', '-', '*'] as const;
+    const operator = operators[Math.floor(Math.random() * operators.length)];
+    let left = this.randomInt(6, 30);
+    let right = this.randomInt(2, 14);
+    if (operator === '-' && right > left) {
+      [left, right] = [right, left];
+    }
+
+    const answer =
+      operator === '+'
+        ? left + right
+        : operator === '-'
+          ? left - right
+          : left * right;
+    const id = `${nowMs}-${Math.random().toString(36).slice(2, 10)}`;
+
+    return {
+      id,
+      prompt: `Solve ${left} ${operator} ${right}`,
+      answer,
+      expiresAtMs: nowMs + this.challengeTtlMs,
+    };
+  }
+
+  private verifyMathChallenge(verification: ViolationVerificationInput | undefined): ActionResult<void> {
+    if (!this.isMathAnswer(verification)) {
+      return { ok: false, error: 'Solve the current math challenge before continuing.' };
+    }
+
+    const nowMs = this.now();
+    this.pruneExpiredChallenges(nowMs);
+    const challenge = this.activeMathChallenges.get(verification.challengeId);
+    if (!challenge) {
+      this.store.appendEvents([
+        {
+          id: `${nowMs}-math`,
+          type: 'math-rejected',
+          atIso: new Date(nowMs).toISOString(),
+          summary: 'Math challenge rejected',
+          metadata: { reason: 'missing-or-expired' },
+        },
+      ]);
+      return { ok: false, error: 'Math challenge expired. Request a new one.' };
+    }
+
+    this.activeMathChallenges.delete(verification.challengeId);
+    const parsed = Number(verification.answer.trim());
+    const valid = Number.isFinite(parsed) && parsed === challenge.answer;
+    this.store.appendEvents([
+      {
+        id: `${nowMs}-math`,
+        type: valid ? 'math-verified' : 'math-rejected',
+        atIso: new Date(nowMs).toISOString(),
+        summary: valid ? 'Math challenge verified' : 'Math challenge rejected',
+      },
+    ]);
+
+    if (!valid) {
+      return { ok: false, error: 'Math answer is incorrect. Request a new challenge.' };
+    }
+
+    return { ok: true, value: undefined };
+  }
+
+  private pruneExpiredChallenges(nowMs: number): void {
+    for (const [challengeId, challenge] of this.activeMathChallenges.entries()) {
+      if (challenge.expiresAtMs <= nowMs) {
+        this.activeMathChallenges.delete(challengeId);
+      }
+    }
+  }
+
+  private randomInt(min: number, max: number): number {
+    const span = max - min + 1;
+    return min + Math.floor(Math.random() * span);
+  }
+
+  private isMathAnswer(
+    verification: ViolationVerificationInput | undefined,
+  ): verification is ViolationMathAnswer {
+    return Boolean(
+      verification &&
+      typeof verification !== 'string' &&
+      typeof verification.challengeId === 'string' &&
+      typeof verification.answer === 'string',
+    );
   }
 
   syncPresence(active: boolean): RuntimeState {

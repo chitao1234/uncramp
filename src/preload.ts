@@ -22,10 +22,11 @@ const api: UncrampApi = {
   pauseProtection: (minutes) => ipcRenderer.invoke('protection:pause', minutes),
   resumeProtection: () => ipcRenderer.invoke('protection:resume'),
   postponeBreak: () => ipcRenderer.invoke('protection:postpone'),
+  getViolationChallenge: () => ipcRenderer.invoke('protection:createChallenge'),
   verifyPin: (pin) => ipcRenderer.invoke('protection:verifyPin', pin),
-  emergencyUnlock: (pin, reason) =>
-    ipcRenderer.invoke('protection:emergencyUnlock', pin, reason),
-  requestQuit: (pin) => ipcRenderer.invoke('protection:quit', pin),
+  emergencyUnlock: (verification, reason) =>
+    ipcRenderer.invoke('protection:emergencyUnlock', verification, reason),
+  requestQuit: (verification) => ipcRenderer.invoke('protection:quit', verification),
   forceBreak: (kind) => ipcRenderer.invoke('test:forceBreak', kind),
   endBreakNow: () => ipcRenderer.invoke('test:endBreakNow'),
   resetPostponeBudget: () => ipcRenderer.invoke('test:resetPostponeBudget'),

@@ -12,6 +12,20 @@ export type DayKey = (typeof DAY_KEYS)[number];
 export type BreakKind = 'short' | 'long';
 export type AppMode = 'working' | 'break' | 'paused' | 'outside_hours';
 export type MonitorCoverage = 'all' | 'primary';
+export type ViolationMode = 'pin' | 'math';
+
+export interface ViolationMathChallenge {
+  id: string;
+  prompt: string;
+  expiresAtIso: string;
+}
+
+export interface ViolationMathAnswer {
+  challengeId: string;
+  answer: string;
+}
+
+export type ViolationVerificationInput = string | ViolationMathAnswer;
 
 export interface DailySchedule {
   enabled: boolean;
@@ -31,6 +45,7 @@ export interface StoredSettings {
   idleThresholdSeconds: number;
   autostartEnabled: boolean;
   monitorCoverage: MonitorCoverage;
+  violationMode: ViolationMode;
   workSchedule: WeeklySchedule;
   overridePinHash: string | null;
 }
@@ -45,6 +60,7 @@ export interface AppSettings {
   idleThresholdSeconds: number;
   autostartEnabled: boolean;
   monitorCoverage: MonitorCoverage;
+  violationMode: ViolationMode;
   workSchedule: WeeklySchedule;
   hasOverridePin: boolean;
 }
@@ -59,6 +75,7 @@ export interface AppSettingsUpdate {
   idleThresholdSeconds?: number;
   autostartEnabled?: boolean;
   monitorCoverage?: MonitorCoverage;
+  violationMode?: ViolationMode;
   workSchedule?: Partial<Record<DayKey, Partial<DailySchedule>>>;
 }
 
@@ -109,7 +126,9 @@ export type HistoryEventType =
   | 'settings-updated'
   | 'onboarding-completed'
   | 'pin-verified'
-  | 'pin-rejected';
+  | 'pin-rejected'
+  | 'math-verified'
+  | 'math-rejected';
 
 export interface HistoryEvent {
   id: string;
@@ -143,12 +162,13 @@ export interface UncrampApi {
   pauseProtection: (minutes: number) => Promise<ActionResult<RuntimeState>>;
   resumeProtection: () => Promise<ActionResult<RuntimeState>>;
   postponeBreak: () => Promise<ActionResult<RuntimeState>>;
+  getViolationChallenge: () => Promise<ActionResult<ViolationMathChallenge>>;
   verifyPin: (pin: string) => Promise<boolean>;
   emergencyUnlock: (
-    pin: string,
+    verification: ViolationVerificationInput,
     reason: string,
   ) => Promise<ActionResult<RuntimeState>>;
-  requestQuit: (pin?: string) => Promise<ActionResult<boolean>>;
+  requestQuit: (verification?: ViolationVerificationInput) => Promise<ActionResult<boolean>>;
   forceBreak: (kind: BreakKind) => Promise<ActionResult<RuntimeState>>;
   endBreakNow: () => Promise<ActionResult<RuntimeState>>;
   resetPostponeBudget: () => Promise<ActionResult<RuntimeState>>;

@@ -1,6 +1,6 @@
 import './index.css';
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import {
@@ -11,6 +11,7 @@ import {
   type HistoryEvent,
   type RuntimeState,
   type SystemCapabilities,
+  type ViolationMathChallenge,
 } from './shared/types';
 
 type StatusNotice = {
@@ -64,6 +65,9 @@ const pausePresetLabel = (minutes: number): string => {
 
   return `${Math.floor(minutes / 60)} Hours`;
 };
+
+const violationModeLabel = (mode: AppSettings['violationMode']): string =>
+  mode === 'math' ? 'Math challenge' : 'PIN';
 
 const modeLabel = (runtime: RuntimeState | null): string => {
   if (!runtime) {
@@ -234,8 +238,8 @@ const OnboardingScreen = ({
             <h1>Configure break enforcement before protection starts.</h1>
             <p>
               This utility tracks active work time, forces scheduled short breaks, and escalates to
-              long breaks after repeated cycles. The override PIN is required for emergency unlocks
-              and protected quit actions.
+              long breaks after repeated cycles. Violating actions can require either an override
+              PIN or a generated math challenge.
             </p>
           </div>
           <dl className="facts-list">
@@ -245,7 +249,7 @@ const OnboardingScreen = ({
             </div>
             <div>
               <dt>Override path</dt>
-              <dd>PIN-protected emergency unlock and quit flow.</dd>
+              <dd>Choose PIN or math challenge verification in console settings.</dd>
             </div>
             <div>
               <dt>Startup mode</dt>
@@ -326,10 +330,24 @@ const DashboardScreen = () => {
   const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
   const [status, setStatus] = useState<StatusNotice | null>(null);
   const [quitPin, setQuitPin] = useState('');
+  const [quitChallenge, setQuitChallenge] = useState<ViolationMathChallenge | null>(null);
+  const [quitAnswer, setQuitAnswer] = useState('');
   const [currentPinInput, setCurrentPinInput] = useState('');
   const [nextPinInput, setNextPinInput] = useState('');
   const [confirmNextPinInput, setConfirmNextPinInput] = useState('');
   const [resetConfirmInput, setResetConfirmInput] = useState('');
+
+  const refreshQuitChallenge = useCallback(async (): Promise<void> => {
+    const result = await window.uncramp.getViolationChallenge();
+    if (!result.ok) {
+      setQuitChallenge(null);
+      setStatus({ message: result.error, tone: 'error' });
+      return;
+    }
+
+    setQuitChallenge(result.value);
+    setQuitAnswer('');
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -363,6 +381,16 @@ const DashboardScreen = () => {
       unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (settings?.violationMode !== 'math') {
+      setQuitChallenge(null);
+      setQuitAnswer('');
+      return;
+    }
+
+    void refreshQuitChallenge();
+  }, [refreshQuitChallenge, settings?.violationMode]);
 
   if (!runtime || !settings || !draft || !capabilities) {
     return <div className="loading-screen">Loading uncramp console...</div>;
@@ -399,6 +427,7 @@ const DashboardScreen = () => {
       idleThresholdSeconds: draft.idleThresholdSeconds,
       autostartEnabled: draft.autostartEnabled,
       monitorCoverage: draft.monitorCoverage,
+      violationMode: draft.violationMode,
       workSchedule: draft.workSchedule,
     };
 
@@ -609,6 +638,10 @@ const DashboardScreen = () => {
               <dt>Packaged</dt>
               <dd>{capabilities.packaged ? 'Yes' : 'No'}</dd>
             </div>
+            <div>
+              <dt>Violation Check</dt>
+              <dd>{violationModeLabel(draft.violationMode)}</dd>
+            </div>
           </dl>
         </SectionFrame>
 
@@ -730,6 +763,21 @@ const DashboardScreen = () => {
                 <option value="primary">Primary monitor only</option>
               </select>
             </label>
+            <label>
+              <span>Violation check</span>
+              <select
+                value={draft.violationMode}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    violationMode: event.target.value as AppSettings['violationMode'],
+                  })
+                }
+              >
+                <option value="pin">PIN</option>
+                <option value="math">Math challenge</option>
+              </select>
+            </label>
           </div>
           <div className="subsection-row">
             <label className="checkbox-line option-line">
@@ -774,25 +822,74 @@ const DashboardScreen = () => {
 
         <SectionFrame
           title="Protected Quit"
-          description="During active hours, the override PIN is required before the app can exit."
+          description={
+            draft.violationMode === 'math'
+              ? 'During active hours, solve a generated math challenge before the app can exit.'
+              : 'During active hours, the override PIN is required before the app can exit.'
+          }
         >
-          <label>
-            <span>Override PIN</span>
-            <input
-              type="password"
-              value={quitPin}
-              onChange={(event) => setQuitPin(event.target.value)}
-              placeholder="Enter PIN to quit now"
-            />
-          </label>
+          {draft.violationMode === 'math' ? (
+            <>
+              <div className="sunken-panel live-readout">
+                <span className="panel-tag">Math Challenge</span>
+                <strong>{quitChallenge?.prompt ?? 'Challenge unavailable'}</strong>
+                <span>
+                  {quitChallenge
+                    ? `Expires ${new Date(quitChallenge.expiresAtIso).toLocaleTimeString()}`
+                    : 'Request a new challenge to continue.'}
+                </span>
+              </div>
+              <label>
+                <span>Math answer</span>
+                <input
+                  type="text"
+                  value={quitAnswer}
+                  onChange={(event) => setQuitAnswer(event.target.value)}
+                  placeholder="Enter the result"
+                />
+              </label>
+              <div className="button-row">
+                <button
+                  className="secondary-button"
+                  onClick={() => void refreshQuitChallenge()}
+                  type="button"
+                >
+                  New Challenge
+                </button>
+              </div>
+            </>
+          ) : (
+            <label>
+              <span>Override PIN</span>
+              <input
+                type="password"
+                value={quitPin}
+                onChange={(event) => setQuitPin(event.target.value)}
+                placeholder="Enter PIN to quit now"
+              />
+            </label>
+          )}
           <div className="button-row">
             <button
               className="danger-button"
               disabled={runtime.blockerVisible}
               onClick={async () => {
-                const result = await window.uncramp.requestQuit(quitPin);
+                const result =
+                  draft.violationMode === 'math'
+                    ? await window.uncramp.requestQuit(
+                      quitChallenge
+                        ? {
+                          challengeId: quitChallenge.id,
+                          answer: quitAnswer,
+                        }
+                        : undefined,
+                    )
+                    : await window.uncramp.requestQuit(quitPin);
                 if (!result.ok) {
                   setStatus({ message: result.error, tone: 'error' });
+                  if (draft.violationMode === 'math') {
+                    void refreshQuitChallenge();
+                  }
                 }
               }}
               type="button"
@@ -816,7 +913,9 @@ const DashboardScreen = () => {
             <strong>{settings.hasOverridePin ? 'Configured' : 'Not configured'}</strong>
             <span>
               {settings.hasOverridePin
-                ? 'Required for emergency unlock and protected quit.'
+                ? draft.violationMode === 'math'
+                  ? 'Stored for fallback. Violating actions currently use math challenges.'
+                  : 'Required for emergency unlock and protected quit.'
                 : 'Complete setup to configure a new override PIN.'}
             </span>
           </div>
@@ -963,15 +1062,49 @@ const DashboardScreen = () => {
 
 const QuitPromptScreen = () => {
   const [runtime, setRuntime] = useState<RuntimeState | null>(null);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
   const [pin, setPin] = useState('');
+  const [challenge, setChallenge] = useState<ViolationMathChallenge | null>(null);
+  const [challengeAnswer, setChallengeAnswer] = useState('');
   const [status, setStatus] = useState<string | null>(null);
+
+  const refreshChallenge = useCallback(async (): Promise<void> => {
+    const result = await window.uncramp.getViolationChallenge();
+    if (!result.ok) {
+      setChallenge(null);
+      setStatus(result.error);
+      return;
+    }
+
+    setChallenge(result.value);
+    setChallengeAnswer('');
+  }, []);
 
   useEffect(() => {
     let active = true;
 
-    void window.uncramp.getRuntimeSnapshot().then((snapshot) => {
+    void Promise.all([
+      window.uncramp.getRuntimeSnapshot(),
+      window.uncramp.getSettings(),
+    ]).then(async ([snapshot, nextSettings]) => {
+      if (!active) {
+        return;
+      }
+
+      setRuntime(snapshot);
+      setSettings(nextSettings);
+      if (nextSettings.violationMode !== 'math') {
+        return;
+      }
+
+      const challengeResult = await window.uncramp.getViolationChallenge();
       if (active) {
-        setRuntime(snapshot);
+        if (challengeResult.ok) {
+          setChallenge(challengeResult.value);
+          setChallengeAnswer('');
+        } else {
+          setStatus(challengeResult.error);
+        }
       }
     });
 
@@ -985,49 +1118,124 @@ const QuitPromptScreen = () => {
     };
   }, []);
 
+  useEffect(() => {
+    if (settings?.violationMode !== 'math') {
+      setChallenge(null);
+      setChallengeAnswer('');
+      return;
+    }
+
+    void refreshChallenge();
+  }, [refreshChallenge, settings?.violationMode]);
+
+  if (!runtime || !settings) {
+    return <div className="loading-screen">Loading quit prompt...</div>;
+  }
+
+  const requiresMath = settings.violationMode === 'math';
+
   return (
     <SurfaceFrame
       className="dialog-surface"
       status={status ? { message: status, tone: 'error' } : null}
-      statusDetail={runtime?.blockerVisible ? 'Exit locked' : 'PIN required'}
+      statusDetail={runtime.blockerVisible ? 'Exit locked' : `${violationModeLabel(settings.violationMode)} required`}
     >
       <div className="dialog-layout">
         <section className="screen-heading compact-heading">
           <span className="panel-tag">Protected Quit</span>
           <h1>Session Exit Verification</h1>
-          <p>Quit actions during scheduled work require the override PIN.</p>
+          <p>
+            Quit actions during scheduled work require{' '}
+            {requiresMath ? 'a math challenge result' : 'the override PIN'}.
+          </p>
         </section>
         <section className="sunken-panel dialog-banner">
           <span className="panel-tag">Exit Notice</span>
-          <h1>Enter the override PIN to exit uncramp.</h1>
+          <h1>
+            {requiresMath
+              ? 'Solve the challenge to exit uncramp.'
+              : 'Enter the override PIN to exit uncramp.'}
+          </h1>
           <p>
-            {runtime?.blockerVisible
+            {runtime.blockerVisible
               ? 'Quit is disabled while a break blocker is active.'
-              : 'Protected work hours are currently active, so the PIN is required.'}
+              : requiresMath
+                ? 'Protected work hours are currently active, so math verification is required.'
+                : 'Protected work hours are currently active, so the PIN is required.'}
           </p>
         </section>
         <SectionFrame
           title="Verification"
-          description="Provide the override PIN to request an immediate exit."
+          description={
+            requiresMath
+              ? 'Solve the current challenge and submit the result.'
+              : 'Provide the override PIN to request an immediate exit.'
+          }
         >
-          <label>
-            <span>Override PIN</span>
-            <input
-              autoFocus
-              type="password"
-              value={pin}
-              onChange={(event) => setPin(event.target.value)}
-              placeholder="Required"
-            />
-          </label>
+          {requiresMath ? (
+            <>
+              <div className="sunken-panel live-readout">
+                <span className="panel-tag">Math Challenge</span>
+                <strong>{challenge?.prompt ?? 'Challenge unavailable'}</strong>
+                <span>
+                  {challenge
+                    ? `Expires ${new Date(challenge.expiresAtIso).toLocaleTimeString()}`
+                    : 'Request a challenge to continue.'}
+                </span>
+              </div>
+              <label>
+                <span>Answer</span>
+                <input
+                  autoFocus
+                  type="text"
+                  value={challengeAnswer}
+                  onChange={(event) => setChallengeAnswer(event.target.value)}
+                  placeholder="Result"
+                />
+              </label>
+              <div className="button-row">
+                <button
+                  className="secondary-button"
+                  onClick={() => void refreshChallenge()}
+                  type="button"
+                >
+                  New Challenge
+                </button>
+              </div>
+            </>
+          ) : (
+            <label>
+              <span>Override PIN</span>
+              <input
+                autoFocus
+                type="password"
+                value={pin}
+                onChange={(event) => setPin(event.target.value)}
+                placeholder="Required"
+              />
+            </label>
+          )}
           <div className="button-row">
             <button
               className="danger-button"
-              disabled={runtime?.blockerVisible}
+              disabled={runtime.blockerVisible}
               onClick={async () => {
-                const result = await window.uncramp.requestQuit(pin);
+                const result =
+                  settings.violationMode === 'math'
+                    ? await window.uncramp.requestQuit(
+                      challenge
+                        ? {
+                          challengeId: challenge.id,
+                          answer: challengeAnswer,
+                        }
+                        : undefined,
+                    )
+                    : await window.uncramp.requestQuit(pin);
                 if (!result.ok) {
                   setStatus(result.error);
+                  if (settings.violationMode === 'math') {
+                    void refreshChallenge();
+                  }
                 }
               }}
               type="button"
@@ -1045,9 +1253,24 @@ const QuitPromptScreen = () => {
 const OverlayScreen = ({ primary }: { primary: boolean }) => {
   const [runtime, setRuntime] = useState<RuntimeState | null>(null);
   const [capabilities, setCapabilities] = useState<SystemCapabilities | null>(null);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
   const [pin, setPin] = useState('');
+  const [challenge, setChallenge] = useState<ViolationMathChallenge | null>(null);
+  const [challengeAnswer, setChallengeAnswer] = useState('');
   const [reason, setReason] = useState('');
   const [status, setStatus] = useState<string | null>(null);
+
+  const refreshChallenge = useCallback(async (): Promise<void> => {
+    const result = await window.uncramp.getViolationChallenge();
+    if (!result.ok) {
+      setChallenge(null);
+      setStatus(result.error);
+      return;
+    }
+
+    setChallenge(result.value);
+    setChallengeAnswer('');
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1055,10 +1278,27 @@ const OverlayScreen = ({ primary }: { primary: boolean }) => {
     void Promise.all([
       window.uncramp.getRuntimeSnapshot(),
       window.uncramp.getCapabilities(),
-    ]).then(([snapshot, nextCapabilities]) => {
+      window.uncramp.getSettings(),
+    ]).then(async ([snapshot, nextCapabilities, nextSettings]) => {
+      if (!active) {
+        return;
+      }
+
+      setRuntime(snapshot);
+      setCapabilities(nextCapabilities);
+      setSettings(nextSettings);
+      if (!primary || nextSettings.violationMode !== 'math') {
+        return;
+      }
+
+      const challengeResult = await window.uncramp.getViolationChallenge();
       if (active) {
-        setRuntime(snapshot);
-        setCapabilities(nextCapabilities);
+        if (challengeResult.ok) {
+          setChallenge(challengeResult.value);
+          setChallengeAnswer('');
+        } else {
+          setStatus(challengeResult.error);
+        }
       }
     });
 
@@ -1072,7 +1312,17 @@ const OverlayScreen = ({ primary }: { primary: boolean }) => {
     };
   }, []);
 
-  if (!runtime) {
+  useEffect(() => {
+    if (!primary || settings?.violationMode !== 'math') {
+      setChallenge(null);
+      setChallengeAnswer('');
+      return;
+    }
+
+    void refreshChallenge();
+  }, [primary, refreshChallenge, settings?.violationMode]);
+
+  if (!runtime || !capabilities || !settings) {
     return <div className="loading-screen">Loading break console...</div>;
   }
 
@@ -1152,17 +1402,53 @@ const OverlayScreen = ({ primary }: { primary: boolean }) => {
 
             <SectionFrame
               title="Emergency Unlock"
-              description="PIN verification and a short reason are required before ending the break early."
+              description={
+                settings.violationMode === 'math'
+                  ? 'Solve a generated math challenge and add a short reason before ending the break early.'
+                  : 'PIN verification and a short reason are required before ending the break early.'
+              }
             >
-              <label>
-                <span>Override PIN</span>
-                <input
-                  type="password"
-                  value={pin}
-                  onChange={(event) => setPin(event.target.value)}
-                  placeholder="Required"
-                />
-              </label>
+              {settings.violationMode === 'math' ? (
+                <>
+                  <div className="sunken-panel live-readout">
+                    <span className="panel-tag">Math Challenge</span>
+                    <strong>{challenge?.prompt ?? 'Challenge unavailable'}</strong>
+                    <span>
+                      {challenge
+                        ? `Expires ${new Date(challenge.expiresAtIso).toLocaleTimeString()}`
+                        : 'Request a challenge to continue.'}
+                    </span>
+                  </div>
+                  <label>
+                    <span>Answer</span>
+                    <input
+                      type="text"
+                      value={challengeAnswer}
+                      onChange={(event) => setChallengeAnswer(event.target.value)}
+                      placeholder="Result"
+                    />
+                  </label>
+                  <div className="button-row">
+                    <button
+                      className="secondary-button"
+                      onClick={() => void refreshChallenge()}
+                      type="button"
+                    >
+                      New Challenge
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <label>
+                  <span>Override PIN</span>
+                  <input
+                    type="password"
+                    value={pin}
+                    onChange={(event) => setPin(event.target.value)}
+                    placeholder="Required"
+                  />
+                </label>
+              )}
               <label>
                 <span>Reason</span>
                 <textarea
@@ -1175,9 +1461,23 @@ const OverlayScreen = ({ primary }: { primary: boolean }) => {
                 <button
                   className="danger-button"
                   onClick={async () => {
-                    const result = await window.uncramp.emergencyUnlock(pin, reason);
+                    const result =
+                      settings.violationMode === 'math'
+                        ? await window.uncramp.emergencyUnlock(
+                          challenge
+                            ? {
+                              challengeId: challenge.id,
+                              answer: challengeAnswer,
+                            }
+                            : '',
+                          reason,
+                        )
+                        : await window.uncramp.emergencyUnlock(pin, reason);
                     if (!result.ok) {
                       setStatus(result.error);
+                      if (settings.violationMode === 'math') {
+                        void refreshChallenge();
+                      }
                       return;
                     }
 

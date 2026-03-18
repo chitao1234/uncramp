@@ -43,6 +43,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   idleThresholdSeconds: 60,
   autostartEnabled: true,
   monitorCoverage: 'all',
+  violationMode: 'pin',
   workSchedule: DEFAULT_WORK_SCHEDULE,
   overridePinHash: null,
 };
@@ -140,6 +141,8 @@ export const normalizeStoredSettings = (
     input?.autostartEnabled ?? DEFAULT_STORED_SETTINGS.autostartEnabled,
   monitorCoverage:
     input?.monitorCoverage === 'primary' ? 'primary' : 'all',
+  violationMode:
+    input?.violationMode === 'math' ? 'math' : 'pin',
   workSchedule: normalizeSchedule(input?.workSchedule),
   overridePinHash: input?.overridePinHash ?? DEFAULT_STORED_SETTINGS.overridePinHash,
 });
@@ -175,6 +178,7 @@ export const toAppSettings = (settings: StoredSettings): AppSettings => ({
   idleThresholdSeconds: settings.idleThresholdSeconds,
   autostartEnabled: settings.autostartEnabled,
   monitorCoverage: settings.monitorCoverage,
+  violationMode: settings.violationMode,
   workSchedule: normalizeSchedule(settings.workSchedule),
   hasOverridePin: Boolean(settings.overridePinHash),
 });

@@ -42,6 +42,24 @@ class FakeStore {
   }
 }
 
+const solvePrompt = (prompt: string): string => {
+  const matched = prompt.match(/(-?\d+)\s*([+\-*])\s*(-?\d+)/);
+  if (!matched) {
+    throw new Error(`Unexpected prompt format: ${prompt}`);
+  }
+
+  const left = Number(matched[1]);
+  const operator = matched[2];
+  const right = Number(matched[3]);
+  const answer =
+    operator === '+'
+      ? left + right
+      : operator === '-'
+        ? left - right
+        : left * right;
+  return String(answer);
+};
+
 describe('ProtectionController', () => {
   it('requires a valid PIN to quit during protected hours', () => {
     const now = Date.parse('2026-03-17T10:00:00');
@@ -163,6 +181,100 @@ describe('ProtectionController', () => {
     expect(result.ok).toBe(true);
     expect(store.events.map((event) => event.type)).toEqual([
       'pin-verified',
+      'emergency-unlock',
+    ]);
+  });
+
+  it('requires a solved math challenge to quit in math mode', () => {
+    const now = Date.parse('2026-03-17T10:00:00');
+    const store = new FakeStore();
+    const controller = new ProtectionController(
+      store as never,
+      {
+        ...DEFAULT_STORED_SETTINGS,
+        violationMode: 'math',
+        overridePinHash: hashPin('2468'),
+      },
+      {
+        getUserActive: () => true,
+        onRuntimeState: () => undefined,
+        now: () => now,
+      },
+    );
+
+    const challenge = controller.getViolationChallenge();
+    expect(challenge.ok).toBe(true);
+    if (!challenge.ok) {
+      throw new Error(challenge.error);
+    }
+
+    expect(controller.requestQuit().ok).toBe(false);
+    expect(
+      controller.requestQuit({
+        challengeId: challenge.value.id,
+        answer: solvePrompt(challenge.value.prompt),
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('verifies math challenge before emergency unlock in math mode', () => {
+    const now = Date.parse('2026-03-17T10:00:00');
+    const initialState: PersistedState = {
+      ...createDefaultPersistedState(now, DEFAULT_STORED_SETTINGS),
+      mode: 'break',
+      blockerVisible: true,
+      currentBreakKind: 'short',
+      pendingBreakKind: 'short',
+      breakEndsAtMs: now + (10 * 60 * 1000),
+    };
+    const store = new FakeStore(initialState);
+    const controller = new ProtectionController(
+      store as never,
+      {
+        ...DEFAULT_STORED_SETTINGS,
+        violationMode: 'math',
+        overridePinHash: hashPin('2468'),
+      },
+      {
+        getUserActive: () => false,
+        onRuntimeState: () => undefined,
+        now: () => now,
+      },
+    );
+
+    const wrongChallenge = controller.getViolationChallenge();
+    expect(wrongChallenge.ok).toBe(true);
+    if (!wrongChallenge.ok) {
+      throw new Error(wrongChallenge.error);
+    }
+
+    const rejected = controller.emergencyUnlock(
+      {
+        challengeId: wrongChallenge.value.id,
+        answer: '0',
+      },
+      'Urgent deploy',
+    );
+    expect(rejected.ok).toBe(false);
+
+    const challenge = controller.getViolationChallenge();
+    expect(challenge.ok).toBe(true);
+    if (!challenge.ok) {
+      throw new Error(challenge.error);
+    }
+
+    const result = controller.emergencyUnlock(
+      {
+        challengeId: challenge.value.id,
+        answer: solvePrompt(challenge.value.prompt),
+      },
+      'Urgent deploy',
+    );
+
+    expect(result.ok).toBe(true);
+    expect(store.events.map((event) => event.type)).toEqual([
+      'math-rejected',
+      'math-verified',
       'emergency-unlock',
     ]);
   });

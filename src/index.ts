@@ -13,7 +13,7 @@ import {
 import squirrelStartup from 'electron-squirrel-startup';
 
 import { DEFAULT_STORED_SETTINGS } from './shared/defaults';
-import type { RuntimeState } from './shared/types';
+import type { RuntimeState, ViolationVerificationInput } from './shared/types';
 import { ProtectionController } from './main/controller';
 import { AppStore } from './main/store';
 
@@ -368,14 +368,15 @@ const registerIpc = (): void => {
   );
   ipcMain.handle('protection:resume', () => controller?.resumeProtection());
   ipcMain.handle('protection:postpone', () => controller?.postponeBreak());
+  ipcMain.handle('protection:createChallenge', () => controller?.getViolationChallenge());
   ipcMain.handle('protection:verifyPin', (_event, pin: string) =>
     controller?.verifyPin(pin) ?? false,
   );
-  ipcMain.handle('protection:emergencyUnlock', (_event, pin: string, reason: string) =>
-    controller?.emergencyUnlock(pin, reason),
+  ipcMain.handle('protection:emergencyUnlock', (_event, verification: ViolationVerificationInput, reason: string) =>
+    controller?.emergencyUnlock(verification, reason),
   );
-  ipcMain.handle('protection:quit', (_event, pin?: string) => {
-    const result = controller?.requestQuit(pin);
+  ipcMain.handle('protection:quit', (_event, verification?: ViolationVerificationInput) => {
+    const result = controller?.requestQuit(verification);
     if (result?.ok) {
       closeQuitPrompt();
       isQuitting = true;
