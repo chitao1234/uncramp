@@ -25,6 +25,10 @@ import { app } from 'electron';
 interface ControllerOptions {
   getUserActive: () => boolean;
   onRuntimeState: (runtime: RuntimeState) => void;
+  onUpcomingBreakReminder?: (reminder: {
+    breakKind: RuntimeState['nextBreakKind'];
+    startsInSeconds: number;
+  }) => void;
   now?: () => number;
   testModeEnabled?: boolean;
 }
@@ -37,6 +41,7 @@ export class ProtectionController {
   private timer: NodeJS.Timeout | null = null;
   private readonly activeMathChallenges = new Map<string, { answer: number; expiresAtMs: number }>();
   private readonly challengeTtlMs = 2 * 60 * 1000;
+  private upcomingBreakReminderSent = false;
 
   constructor(store: AppStore, settings: StoredSettings, options: ControllerOptions) {
     this.now = options.now ?? Date.now;
@@ -349,7 +354,43 @@ export class ProtectionController {
   }
 
   private emitRuntime(): void {
-    this.options.onRuntimeState(this.engine.getSnapshot(this.now()));
+    const runtime = this.engine.getSnapshot(this.now());
+    this.maybeEmitUpcomingBreakReminder(runtime);
+    this.options.onRuntimeState(runtime);
+  }
+
+  private maybeEmitUpcomingBreakReminder(runtime: RuntimeState): void {
+    const reminderLeadSeconds =
+      this.engine.getSettings().upcomingBreakReminderMinutes * 60;
+    if (reminderLeadSeconds <= 0) {
+      this.upcomingBreakReminderSent = false;
+      return;
+    }
+
+    const eligible =
+      runtime.onboardingComplete &&
+      runtime.mode === 'working' &&
+      runtime.workHoursActiveNow &&
+      runtime.untilNextBreakSeconds > 0;
+    if (!eligible) {
+      this.upcomingBreakReminderSent = false;
+      return;
+    }
+
+    if (runtime.untilNextBreakSeconds > reminderLeadSeconds) {
+      this.upcomingBreakReminderSent = false;
+      return;
+    }
+
+    if (this.upcomingBreakReminderSent) {
+      return;
+    }
+
+    this.upcomingBreakReminderSent = true;
+    this.options.onUpcomingBreakReminder?.({
+      breakKind: runtime.nextBreakKind,
+      startsInSeconds: runtime.untilNextBreakSeconds,
+    });
   }
 
   private buildMathChallenge(nowMs: number): {

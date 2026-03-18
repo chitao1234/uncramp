@@ -114,6 +114,18 @@ const solvePrompt = (prompt: string): string => {
   throw new Error(`Unexpected prompt format: ${prompt}`);
 };
 
+const advanceController = (
+  controller: ProtectionController,
+  nowRef: { value: number },
+  seconds: number,
+  active: boolean,
+): void => {
+  for (let step = 0; step < seconds; step += 1) {
+    nowRef.value += 1000;
+    controller.syncPresence(active);
+  }
+};
+
 describe('ProtectionController', () => {
   it('requires a valid PIN to quit during protected hours', () => {
     const now = Date.parse('2026-03-17T10:00:00');
@@ -435,5 +447,137 @@ describe('ProtectionController', () => {
     expect(result.ok && result.value.remainingPostponesToday).toBe(
       DEFAULT_STORED_SETTINGS.dailyPostponeBudget,
     );
+  });
+
+  it('emits an upcoming break reminder once when entering the lead window', () => {
+    const nowRef = { value: Date.parse('2026-03-17T09:00:00') };
+    const store = new FakeStore();
+    const reminders: Array<{ breakKind: 'short' | 'long'; startsInSeconds: number }> = [];
+    const controller = new ProtectionController(
+      store as never,
+      {
+        ...DEFAULT_STORED_SETTINGS,
+        workIntervalMinutes: 7,
+        shortBreakMinutes: 1,
+        overridePinHash: hashPin('2468'),
+      },
+      {
+        getUserActive: () => true,
+        onUpcomingBreakReminder: (reminder) => {
+          reminders.push(reminder);
+        },
+        onRuntimeState: () => undefined,
+        now: () => nowRef.value,
+      },
+    );
+
+    controller.syncPresence(true);
+    advanceController(controller, nowRef, 119, true);
+    expect(reminders).toHaveLength(0);
+
+    advanceController(controller, nowRef, 1, true);
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0]?.breakKind).toBe('short');
+    expect(reminders[0]?.startsInSeconds).toBeLessThanOrEqual(5 * 60);
+
+    advanceController(controller, nowRef, 60, true);
+    expect(reminders).toHaveLength(1);
+  });
+
+  it('re-arms the upcoming break reminder after a break completes', () => {
+    const nowRef = { value: Date.parse('2026-03-17T09:00:00') };
+    const store = new FakeStore();
+    const reminders: Array<{ breakKind: 'short' | 'long'; startsInSeconds: number }> = [];
+    const controller = new ProtectionController(
+      store as never,
+      {
+        ...DEFAULT_STORED_SETTINGS,
+        workIntervalMinutes: 7,
+        shortBreakMinutes: 1,
+        overridePinHash: hashPin('2468'),
+      },
+      {
+        getUserActive: () => true,
+        onUpcomingBreakReminder: (reminder) => {
+          reminders.push(reminder);
+        },
+        onRuntimeState: () => undefined,
+        now: () => nowRef.value,
+      },
+    );
+
+    controller.syncPresence(true);
+    advanceController(controller, nowRef, 120, true);
+    expect(reminders).toHaveLength(1);
+
+    advanceController(controller, nowRef, 300, true);
+    expect(controller.getRuntimeSnapshot().mode).toBe('break');
+
+    advanceController(controller, nowRef, 61, false);
+    expect(controller.getRuntimeSnapshot().mode).toBe('working');
+
+    advanceController(controller, nowRef, 121, true);
+    expect(reminders).toHaveLength(2);
+  });
+
+  it('uses the configured reminder lead time', () => {
+    const nowRef = { value: Date.parse('2026-03-17T09:00:00') };
+    const store = new FakeStore();
+    const reminders: Array<{ breakKind: 'short' | 'long'; startsInSeconds: number }> = [];
+    const controller = new ProtectionController(
+      store as never,
+      {
+        ...DEFAULT_STORED_SETTINGS,
+        workIntervalMinutes: 7,
+        shortBreakMinutes: 1,
+        upcomingBreakReminderMinutes: 1,
+        overridePinHash: hashPin('2468'),
+      },
+      {
+        getUserActive: () => true,
+        onUpcomingBreakReminder: (reminder) => {
+          reminders.push(reminder);
+        },
+        onRuntimeState: () => undefined,
+        now: () => nowRef.value,
+      },
+    );
+
+    controller.syncPresence(true);
+    advanceController(controller, nowRef, 359, true);
+    expect(reminders).toHaveLength(0);
+
+    advanceController(controller, nowRef, 1, true);
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0]?.startsInSeconds).toBeLessThanOrEqual(60);
+  });
+
+  it('does not emit reminders when reminder lead is disabled', () => {
+    const nowRef = { value: Date.parse('2026-03-17T09:00:00') };
+    const store = new FakeStore();
+    const reminders: Array<{ breakKind: 'short' | 'long'; startsInSeconds: number }> = [];
+    const controller = new ProtectionController(
+      store as never,
+      {
+        ...DEFAULT_STORED_SETTINGS,
+        workIntervalMinutes: 7,
+        shortBreakMinutes: 1,
+        upcomingBreakReminderMinutes: 0,
+        overridePinHash: hashPin('2468'),
+      },
+      {
+        getUserActive: () => true,
+        onUpcomingBreakReminder: (reminder) => {
+          reminders.push(reminder);
+        },
+        onRuntimeState: () => undefined,
+        now: () => nowRef.value,
+      },
+    );
+
+    controller.syncPresence(true);
+    advanceController(controller, nowRef, 420, true);
+    expect(controller.getRuntimeSnapshot().mode).toBe('break');
+    expect(reminders).toHaveLength(0);
   });
 });

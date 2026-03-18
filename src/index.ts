@@ -5,6 +5,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  Notification,
   powerMonitor,
   screen,
   Tray,
@@ -53,6 +54,27 @@ const makeAppUrl = (hash: string): string => `${MAIN_WINDOW_WEBPACK_ENTRY}${hash
 const getPrimaryDisplayId = (): number => screen.getPrimaryDisplay().id;
 
 const shouldStartHidden = (): boolean => process.argv.includes('--hidden');
+
+const formatReminderLead = (seconds: number): string => {
+  const roundedMinutes = Math.max(1, Math.ceil(seconds / 60));
+  return roundedMinutes === 1 ? '1 minute' : `${roundedMinutes} minutes`;
+};
+
+const showUpcomingBreakNotification = (breakKind: RuntimeState['nextBreakKind'], startsInSeconds: number): void => {
+  if (!Notification.isSupported()) {
+    return;
+  }
+
+  try {
+    const notification = new Notification({
+      title: 'Upcoming break',
+      body: `${breakKind === 'long' ? 'Long' : 'Short'} break starts in ${formatReminderLead(startsInSeconds)}.`,
+    });
+    notification.show();
+  } catch (error) {
+    console.warn('[uncramp] unable to show upcoming break notification', error);
+  }
+};
 
 const buildMenu = (): Menu => {
   const runtime = latestRuntime;
@@ -450,6 +472,9 @@ const bootstrap = async (): Promise<void> => {
     getUserActive: () => {
       const threshold = controller?.getSettings().idleThresholdSeconds ?? DEFAULT_STORED_SETTINGS.idleThresholdSeconds;
       return !screenLocked && powerMonitor.getSystemIdleTime() < threshold;
+    },
+    onUpcomingBreakReminder: ({ breakKind, startsInSeconds }) => {
+      showUpcomingBreakNotification(breakKind, startsInSeconds);
     },
     onRuntimeState: (runtime) => {
       broadcastRuntime(runtime);

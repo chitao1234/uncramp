@@ -435,6 +435,7 @@ const DashboardScreen = () => {
       shortBreakMinutes: draft.shortBreakMinutes,
       longBreakMinutes: draft.longBreakMinutes,
       longBreakEvery: draft.longBreakEvery,
+      upcomingBreakReminderMinutes: draft.upcomingBreakReminderMinutes,
       postponeMinutes: draft.postponeMinutes,
       dailyPostponeBudget: draft.dailyPostponeBudget,
       idleThresholdSeconds: draft.idleThresholdSeconds,
@@ -720,6 +721,21 @@ const DashboardScreen = () => {
                   setDraft({
                     ...draft,
                     longBreakEvery: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              <span>Reminder lead (min, 0=off)</span>
+              <input
+                type="number"
+                min={0}
+                max={60}
+                value={draft.upcomingBreakReminderMinutes}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    upcomingBreakReminderMinutes: Number(event.target.value),
                   })
                 }
               />

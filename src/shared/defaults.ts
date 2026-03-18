@@ -38,6 +38,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   shortBreakMinutes: 10,
   longBreakMinutes: 30,
   longBreakEvery: 4,
+  upcomingBreakReminderMinutes: 5,
   postponeMinutes: 5,
   dailyPostponeBudget: 3,
   idleThresholdSeconds: 60,
@@ -120,6 +121,12 @@ export const normalizeStoredSettings = (
     12,
     DEFAULT_STORED_SETTINGS.longBreakEvery,
   ),
+  upcomingBreakReminderMinutes: clampNumber(
+    input?.upcomingBreakReminderMinutes ?? DEFAULT_STORED_SETTINGS.upcomingBreakReminderMinutes,
+    0,
+    60,
+    DEFAULT_STORED_SETTINGS.upcomingBreakReminderMinutes,
+  ),
   postponeMinutes: clampNumber(
     input?.postponeMinutes ?? DEFAULT_STORED_SETTINGS.postponeMinutes,
     1,
@@ -180,6 +187,7 @@ export const toAppSettings = (settings: StoredSettings): AppSettings => ({
   shortBreakMinutes: settings.shortBreakMinutes,
   longBreakMinutes: settings.longBreakMinutes,
   longBreakEvery: settings.longBreakEvery,
+  upcomingBreakReminderMinutes: settings.upcomingBreakReminderMinutes,
   postponeMinutes: settings.postponeMinutes,
   dailyPostponeBudget: settings.dailyPostponeBudget,
   idleThresholdSeconds: settings.idleThresholdSeconds,

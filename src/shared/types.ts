@@ -41,6 +41,7 @@ export interface StoredSettings {
   shortBreakMinutes: number;
   longBreakMinutes: number;
   longBreakEvery: number;
+  upcomingBreakReminderMinutes: number;
   postponeMinutes: number;
   dailyPostponeBudget: number;
   idleThresholdSeconds: number;
@@ -57,6 +58,7 @@ export interface AppSettings {
   shortBreakMinutes: number;
   longBreakMinutes: number;
   longBreakEvery: number;
+  upcomingBreakReminderMinutes: number;
   postponeMinutes: number;
   dailyPostponeBudget: number;
   idleThresholdSeconds: number;
@@ -73,6 +75,7 @@ export interface AppSettingsUpdate {
   shortBreakMinutes?: number;
   longBreakMinutes?: number;
   longBreakEvery?: number;
+  upcomingBreakReminderMinutes?: number;
   postponeMinutes?: number;
   dailyPostponeBudget?: number;
   idleThresholdSeconds?: number;
