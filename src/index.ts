@@ -44,6 +44,7 @@ let tray: Tray | null = null;
 let dashboardWindow: BrowserWindow | null = null;
 let quitPromptWindow: BrowserWindow | null = null;
 let blockerWindows = new Map<number, BrowserWindow>();
+let blockerWindowRoles = new Map<number, boolean>();
 let controller: ProtectionController | null = null;
 let latestRuntime: RuntimeState | null = null;
 let isQuitting = false;
@@ -225,7 +226,12 @@ const closeQuitPrompt = (): void => {
 const reinforceBlockerWindow = (
   blockerWindow: BrowserWindow,
   display: Display,
+  shouldFocus: boolean,
 ): void => {
+  if (blockerWindow.isDestroyed()) {
+    return;
+  }
+
   blockerWindow.setBounds(display.bounds);
   blockerWindow.setAlwaysOnTop(true, 'screen-saver');
   blockerWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -236,7 +242,9 @@ const reinforceBlockerWindow = (
   }
   blockerWindow.show();
   blockerWindow.moveTop();
-  blockerWindow.focus();
+  if (shouldFocus && !blockerWindow.isFocused()) {
+    blockerWindow.focus();
+  }
 };
 
 const createBlockerWindow = (display: Display, isPrimary: boolean): BrowserWindow => {
@@ -249,7 +257,7 @@ const createBlockerWindow = (display: Display, isPrimary: boolean): BrowserWindo
     frame: false,
     resizable: false,
     movable: false,
-    focusable: true,
+    focusable: isPrimary,
     minimizable: false,
     maximizable: false,
     closable: false,
@@ -286,13 +294,35 @@ const createBlockerWindow = (display: Display, isPrimary: boolean): BrowserWindo
     }
   });
 
-  blockerWindow.on('blur', () => {
-    if (latestRuntime?.blockerVisible) {
-      setTimeout(() => {
-        blockerWindow.moveTop();
-        blockerWindow.focus();
-      }, 100);
+  let refocusTimeout: ReturnType<typeof setTimeout> | null = null;
+  const clearRefocusTimeout = (): void => {
+    if (refocusTimeout) {
+      clearTimeout(refocusTimeout);
+      refocusTimeout = null;
     }
+  };
+
+  blockerWindow.on('blur', () => {
+    if (!isPrimary || !latestRuntime?.blockerVisible) {
+      return;
+    }
+
+    clearRefocusTimeout();
+    refocusTimeout = setTimeout(() => {
+      refocusTimeout = null;
+      if (!latestRuntime?.blockerVisible || blockerWindow.isDestroyed()) {
+        return;
+      }
+
+      try {
+        blockerWindow.moveTop();
+        if (!blockerWindow.isFocused()) {
+          blockerWindow.focus();
+        }
+      } catch (error) {
+        console.warn('[uncramp] unable to refocus blocker window', error);
+      }
+    }, 100);
   });
 
   blockerWindow.on('hide', () => {
@@ -304,7 +334,9 @@ const createBlockerWindow = (display: Display, isPrimary: boolean): BrowserWindo
   blockerWindow.on('minimize', () => {
     if (latestRuntime?.blockerVisible) {
       blockerWindow.restore();
-      blockerWindow.focus();
+      if (isPrimary && !blockerWindow.isFocused()) {
+        blockerWindow.focus();
+      }
     }
   });
 
@@ -315,7 +347,9 @@ const createBlockerWindow = (display: Display, isPrimary: boolean): BrowserWindo
   });
 
   blockerWindow.on('closed', () => {
+    clearRefocusTimeout();
     blockerWindows.delete(display.id);
+    blockerWindowRoles.delete(display.id);
   });
 
   return blockerWindow;
@@ -323,9 +357,12 @@ const createBlockerWindow = (display: Display, isPrimary: boolean): BrowserWindo
 
 const destroyBlockers = (): void => {
   for (const blockerWindow of blockerWindows.values()) {
-    blockerWindow.destroy();
+    if (!blockerWindow.isDestroyed()) {
+      blockerWindow.destroy();
+    }
   }
   blockerWindows = new Map<number, BrowserWindow>();
+  blockerWindowRoles = new Map<number, boolean>();
 };
 
 const syncBlockerWindows = (): void => {
@@ -343,19 +380,31 @@ const syncBlockerWindows = (): void => {
   const nextIds = new Set<number>(displays.map((display) => display.id));
 
   for (const display of displays) {
+    const isPrimaryDisplay = display.id === primaryDisplayId;
     let blockerWindow = blockerWindows.get(display.id);
-    if (!blockerWindow || blockerWindow.isDestroyed()) {
-      blockerWindow = createBlockerWindow(display, display.id === primaryDisplayId);
+    const roleChanged = blockerWindowRoles.get(display.id) !== isPrimaryDisplay;
+    if (!blockerWindow || blockerWindow.isDestroyed() || roleChanged) {
+      if (blockerWindow && !blockerWindow.isDestroyed()) {
+        blockerWindow.destroy();
+      }
+      blockerWindows.delete(display.id);
+      blockerWindowRoles.delete(display.id);
+
+      blockerWindow = createBlockerWindow(display, isPrimaryDisplay);
       blockerWindows.set(display.id, blockerWindow);
+      blockerWindowRoles.set(display.id, isPrimaryDisplay);
     }
 
-    reinforceBlockerWindow(blockerWindow, display);
+    reinforceBlockerWindow(blockerWindow, display, isPrimaryDisplay);
   }
 
   for (const [displayId, blockerWindow] of blockerWindows.entries()) {
     if (!nextIds.has(displayId)) {
-      blockerWindow.destroy();
+      if (!blockerWindow.isDestroyed()) {
+        blockerWindow.destroy();
+      }
       blockerWindows.delete(displayId);
+      blockerWindowRoles.delete(displayId);
     }
   }
 };
@@ -368,7 +417,9 @@ const broadcastRuntime = (runtime: RuntimeState): void => {
   dashboardWindow?.webContents.send(RUNTIME_CHANNEL, runtime);
   quitPromptWindow?.webContents.send(RUNTIME_CHANNEL, runtime);
   for (const blockerWindow of blockerWindows.values()) {
-    blockerWindow.webContents.send(RUNTIME_CHANNEL, runtime);
+    if (!blockerWindow.isDestroyed()) {
+      blockerWindow.webContents.send(RUNTIME_CHANNEL, runtime);
+    }
   }
   tray?.setContextMenu(buildMenu());
   tray?.setToolTip(`uncramp: ${runtime.mode}`);
