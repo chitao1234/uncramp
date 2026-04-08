@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file applies to the entire repository rooted at `/home/chi/ddev/uncramp`.
+This file applies to the entire repository rooted at `uncramp`.
 
 ## Project Overview
 
@@ -14,7 +14,6 @@ This file applies to the entire repository rooted at `/home/chi/ddev/uncramp`.
 - Prefer small, direct changes. This app is intentionally compact and does not need framework-heavy abstractions.
 - Preserve existing IPC contracts exposed through `window.uncramp`. UI work should not change shared types or preload APIs unless the task explicitly requires it.
 - Keep dependencies minimal. Do not add new packages for styling or component libraries unless there is a clear, explicit requirement.
-- Use `apply_patch` for manual file edits.
 
 ## UI Guidance
 
