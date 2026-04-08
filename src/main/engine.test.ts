@@ -117,4 +117,43 @@ describe('ProtectionEngine', () => {
 
     expect(engine.getSnapshot(resumedAt).mode).toBe('working');
   });
+
+  it('resets the work timer after a full inactive short break', () => {
+    const start = Date.parse('2026-03-17T09:00:00');
+    const engine = new ProtectionEngine(
+      DEFAULT_STORED_SETTINGS,
+      createDefaultPersistedState(start, DEFAULT_STORED_SETTINGS),
+      start,
+    );
+
+    let now = start;
+    engine.tick(now, true);
+    now = advance(engine, now, 20 * 60, true);
+    now = advance(engine, now, DEFAULT_STORED_SETTINGS.shortBreakMinutes * 60, false);
+
+    expect(engine.getSnapshot(now).activeWorkSeconds).toBe(0);
+    expect(engine.getSnapshot(now).untilNextBreakSeconds).toBe(
+      DEFAULT_STORED_SETTINGS.workIntervalMinutes * 60,
+    );
+  });
+
+  it('resets the work timer after a large wall-clock jump', () => {
+    const start = Date.parse('2026-03-17T09:00:00');
+    const engine = new ProtectionEngine(
+      DEFAULT_STORED_SETTINGS,
+      createDefaultPersistedState(start, DEFAULT_STORED_SETTINGS),
+      start,
+    );
+
+    let now = start;
+    engine.tick(now, true);
+    now = advance(engine, now, 20 * 60, true);
+    now += 31 * 1000;
+    engine.tick(now, false);
+
+    expect(engine.getSnapshot(now).activeWorkSeconds).toBe(0);
+    expect(engine.getSnapshot(now).untilNextBreakSeconds).toBe(
+      DEFAULT_STORED_SETTINGS.workIntervalMinutes * 60,
+    );
+  });
 });

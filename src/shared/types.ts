@@ -96,6 +96,7 @@ export interface PersistedState {
   remainingPostponesToday: number;
   shortBreaksSinceLongBreak: number;
   activeWorkMs: number;
+  inactiveSinceAtMs: number | null;
   mode: AppMode;
   pendingBreakKind: BreakKind | null;
   currentBreakKind: BreakKind | null;

@@ -14,6 +14,7 @@ interface EngineResult {
 }
 
 const WORK_TICK_CAP_MS = 30_000;
+const BACKWARD_CLOCK_JUMP_GRACE_MS = 5_000;
 
 const eventId = (): string =>
   `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -101,6 +102,10 @@ export class ProtectionEngine {
 
     this.resetDailyBudgetIfNeeded(nowMs);
 
+    if (this.shouldResetForClockJump(nowMs)) {
+      changed = this.resetActiveWorkTimer() || changed;
+    }
+
     if (this.state.pauseEndsAtMs && this.state.pauseEndsAtMs <= nowMs) {
       this.state.pauseEndsAtMs = null;
       events.push(createEvent('pause-ended', nowMs, 'Pause expired'));
@@ -108,24 +113,32 @@ export class ProtectionEngine {
     }
 
     if (this.state.mode === 'break') {
-      this.state.lastActiveTickAtMs = null;
+      changed = this.clearActivityTracking() || changed;
       if ((this.state.breakEndsAtMs ?? 0) <= nowMs) {
         this.finishBreak(nowMs, events);
         changed = true;
       }
     } else if (this.state.pauseEndsAtMs) {
       changed = this.setMode('paused') || changed;
-      this.state.lastActiveTickAtMs = null;
+      changed = this.clearActivityTracking() || changed;
     } else if (!isWithinWorkHours(this.settings, nowMs)) {
       changed = this.setMode('outside_hours') || changed;
-      this.state.lastActiveTickAtMs = null;
+      changed = this.clearActivityTracking() || changed;
     } else {
       changed = this.setMode('working') || changed;
       if (userActive) {
+        if (this.shouldResetForInactivity(nowMs)) {
+          changed = this.resetActiveWorkTimer() || changed;
+        }
+
         const previous = this.state.lastActiveTickAtMs ?? nowMs;
         const deltaMs = Math.min(Math.max(0, nowMs - previous), WORK_TICK_CAP_MS);
         this.state.activeWorkMs += deltaMs;
         this.state.lastActiveTickAtMs = nowMs;
+        if (this.state.inactiveSinceAtMs !== null) {
+          this.state.inactiveSinceAtMs = null;
+          changed = true;
+        }
         changed = deltaMs > 0 || changed;
 
         if (this.state.activeWorkMs >= this.settings.workIntervalMinutes * 60_000) {
@@ -133,7 +146,18 @@ export class ProtectionEngine {
           changed = true;
         }
       } else {
-        this.state.lastActiveTickAtMs = null;
+        if (this.state.inactiveSinceAtMs === null) {
+          this.state.inactiveSinceAtMs =
+            this.state.lastActiveTickAtMs ?? this.state.lastTickAtMs ?? nowMs;
+          changed = true;
+        }
+        if (this.state.lastActiveTickAtMs !== null) {
+          this.state.lastActiveTickAtMs = null;
+          changed = true;
+        }
+        if (this.shouldResetForInactivity(nowMs)) {
+          changed = this.resetActiveWorkTimer() || changed;
+        }
       }
     }
 
@@ -160,7 +184,7 @@ export class ProtectionEngine {
       0,
       this.settings.workIntervalMinutes * 60_000 - this.settings.postponeMinutes * 60_000,
     );
-    this.state.lastActiveTickAtMs = null;
+    this.clearActivityTracking();
     this.normalizeMode(nowMs);
 
     return {
@@ -176,7 +200,7 @@ export class ProtectionEngine {
   pause(nowMs: number, minutes: number): EngineResult {
     this.state.pauseEndsAtMs = nowMs + minutes * 60_000;
     this.state.blockerVisible = false;
-    this.state.lastActiveTickAtMs = null;
+    this.clearActivityTracking();
     this.normalizeMode(nowMs);
 
     return {
@@ -191,6 +215,7 @@ export class ProtectionEngine {
 
   resume(nowMs: number): EngineResult {
     this.state.pauseEndsAtMs = null;
+    this.clearActivityTracking();
     this.normalizeMode(nowMs);
 
     return {
@@ -205,7 +230,7 @@ export class ProtectionEngine {
     this.state.breakEndsAtMs = null;
     this.state.blockerVisible = false;
     this.state.activeWorkMs = 0;
-    this.state.lastActiveTickAtMs = null;
+    this.clearActivityTracking();
     this.normalizeMode(nowMs);
 
     return {
@@ -228,7 +253,7 @@ export class ProtectionEngine {
       (kind === 'long' ? this.settings.longBreakMinutes : this.settings.shortBreakMinutes) *
         60_000;
     this.state.blockerVisible = true;
-    this.state.lastActiveTickAtMs = null;
+    this.clearActivityTracking();
     this.state.pauseEndsAtMs = null;
     this.state.mode = 'break';
 
@@ -301,7 +326,7 @@ export class ProtectionEngine {
     this.state.currentBreakKind = kind;
     this.state.breakEndsAtMs = nowMs + durationMinutes * 60_000;
     this.state.blockerVisible = true;
-    this.state.lastActiveTickAtMs = null;
+    this.clearActivityTracking();
 
     events.push(
       createEvent('break-started', nowMs, `${kind} break started`, {
@@ -326,6 +351,7 @@ export class ProtectionEngine {
     this.state.breakEndsAtMs = null;
     this.state.blockerVisible = false;
     this.state.activeWorkMs = 0;
+    this.clearActivityTracking();
     this.normalizeMode(nowMs);
 
     events.push(
@@ -358,5 +384,48 @@ export class ProtectionEngine {
     this.state.mode = isWithinWorkHours(this.settings, nowMs)
       ? 'working'
       : 'outside_hours';
+  }
+
+  private clearActivityTracking(): boolean {
+    if (this.state.lastActiveTickAtMs === null && this.state.inactiveSinceAtMs === null) {
+      return false;
+    }
+
+    this.state.lastActiveTickAtMs = null;
+    this.state.inactiveSinceAtMs = null;
+    return true;
+  }
+
+  private resetActiveWorkTimer(): boolean {
+    const changed =
+      this.state.activeWorkMs > 0 ||
+      this.state.lastActiveTickAtMs !== null ||
+      this.state.inactiveSinceAtMs !== null;
+    this.state.activeWorkMs = 0;
+    this.clearActivityTracking();
+    return changed;
+  }
+
+  private shouldResetForClockJump(nowMs: number): boolean {
+    if (
+      this.state.lastTickAtMs === null ||
+      this.state.mode === 'break' ||
+      this.state.mode === 'paused'
+    ) {
+      return false;
+    }
+
+    return (
+      nowMs < this.state.lastTickAtMs - BACKWARD_CLOCK_JUMP_GRACE_MS ||
+      nowMs - this.state.lastTickAtMs > WORK_TICK_CAP_MS
+    );
+  }
+
+  private shouldResetForInactivity(nowMs: number): boolean {
+    return (
+      this.state.activeWorkMs > 0 &&
+      this.state.inactiveSinceAtMs !== null &&
+      nowMs - this.state.inactiveSinceAtMs >= this.settings.shortBreakMinutes * 60_000
+    );
   }
 }

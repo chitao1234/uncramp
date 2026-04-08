@@ -9,7 +9,7 @@ import {
 } from './types';
 import { getLocalDayKey } from '../main/time';
 
-export const STATE_SCHEMA_VERSION = 1;
+export const STATE_SCHEMA_VERSION = 2;
 
 const DEFAULT_WORKDAY: DailySchedule = {
   enabled: true,
@@ -208,6 +208,7 @@ export const createDefaultPersistedState = (
   remainingPostponesToday: settings.dailyPostponeBudget,
   shortBreaksSinceLongBreak: 0,
   activeWorkMs: 0,
+  inactiveSinceAtMs: null,
   mode: 'outside_hours',
   pendingBreakKind: null,
   currentBreakKind: null,
@@ -244,6 +245,10 @@ export const normalizePersistedState = (
       typeof input?.activeWorkMs === 'number' && input.activeWorkMs >= 0
         ? input.activeWorkMs
         : defaults.activeWorkMs,
+    inactiveSinceAtMs:
+      typeof input?.inactiveSinceAtMs === 'number'
+        ? input.inactiveSinceAtMs
+        : defaults.inactiveSinceAtMs,
     mode:
       input?.mode === 'working' ||
       input?.mode === 'break' ||
