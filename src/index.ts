@@ -140,8 +140,6 @@ const createDashboardWindow = (): BrowserWindow => {
   dashboardWindow = new BrowserWindow({
     width: 1200,
     height: 860,
-    minWidth: 1024,
-    minHeight: 720,
     show: false,
     backgroundColor: '#0d1726',
     title: 'uncramp',
